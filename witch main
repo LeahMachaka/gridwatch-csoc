@@ -1,0 +1,5 @@
+[33m2b0bf85[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mphase-1-ingestion[m[33m, [m[1;31morigin/phase-1-ingestion[m[33m)[m Phase 1: schema doc and Source and Event models
+[33mf2b6cae[m[33m ([m[1;31morigin/main[m[33m, [m[1;31morigin/HEAD[m[33m, [m[1;32mmain[m[33m)[m Merge pull request #1 from LeahMachaka/phase-0-reset
+[33mf4f0092[m[33m ([m[1;31morigin/phase-0-reset[m[33m, [m[1;32mphase-0-reset[m[33m)[m Phase 0: reset repo, add Django, Docker and CI skeleton.
+[33m447b370[m[33m ([m[1;33mtag: [m[1;33mv1-iot-prototype[m[33m)[m Fix ALLOWED_HOSTS and static files for Render deployment
+[33m9a232d3[m Add Render domain to ALLOWED_HOSTS
