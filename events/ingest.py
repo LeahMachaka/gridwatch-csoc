@@ -1,10 +1,17 @@
-import logging
-
 from events.models import Source
-
-logger = logging.getLogger(__name__)
+from events.tasks import process_raw_events
 
 
 def enqueue_raw_events(source: Source, records: list[dict]) -> None:
-    # This will hand records to a Celery task in the next step.
-    logger.info("Received %d raw events from source %s", len(records), source.name)
+    json_safe_records = [
+        {
+            **record,
+            "timestamp": (
+                record["timestamp"].isoformat()
+                if record.get("timestamp") is not None
+                else None
+            ),
+        }
+        for record in records
+    ]
+    process_raw_events.delay(source.id, json_safe_records)

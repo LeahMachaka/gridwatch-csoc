@@ -1,0 +1,11 @@
+2026-11-06T14:26:08.123456+00:00 lab-linux-01 sshd[1234]: Failed password for admin from 203.0.113.10 port 54321 ssh2
+Nov  6 14:26:09 lab-linux-01 sshd[1235]: Failed password for invalid user guest from 198.51.100.20 port 2222 ssh2
+2026-11-06T14:27:10+00:00 lab-linux-01 sshd[1240]: Accepted password for alice from 203.0.113.11 port 54400 ssh2
+Nov  6 14:28:11 lab-linux-01 sshd[1241]: Accepted publickey for bob from 198.51.100.21 port 60022 ssh2
+2026-11-06T14:29:12.000001+00:00 lab-linux-01 sshd[1242]: Invalid user nosuch from 203.0.113.12
+Nov  6 14:30:13 lab-linux-01 sudo[2001]: alice : TTY=pts/0 ; PWD=/home/alice ; USER=root ; COMMAND=/usr/bin/id
+2026-11-06T14:31:14+00:00 lab-linux-01 sudo[2002]: pam_unix(sudo:auth): authentication failure; logname=alice uid=1000 euid=0 tty=/dev/pts/0 ruser=alice rhost= user=alice
+Nov  6 14:32:15 lab-linux-01 useradd[3001]: new user: name=servicebot, UID=1102, GID=1102
+2026-11-06T14:33:16+00:00 lab-linux-01 sshd[1250]: Failed password for root from 198.51.100.22 port 2200 ssh2
+Nov  6 14:34:17 lab-linux-01 sshd[1251]: Accepted password for carol from 203.0.113.13 port 54444 ssh2
+2026-11-06T14:35:18+00:00 lab-linux-01 useradd[3002]: new user: name=analyst, UID=1103, GID=1103, home=/home/analyst, shell=/bin/bash
