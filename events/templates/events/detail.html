@@ -1,0 +1,22 @@
+{% extends "events/base.html" %}
+
+{% block title %}Event {{ event.pk }} | Gridwatch{% endblock %}
+
+{% block content %}
+<p><a href="{% url 'events:search' %}">Back to search</a></p>
+<h1>Event {{ event.pk }}</h1>
+<dl class="event-fields">
+  {% for field in fields %}
+    <dt>{{ field.label }}</dt>
+    <dd>
+      {% if field.name == "extra" %}
+        <pre class="extra-json">{{ field.value }}</pre>
+      {% else %}
+        {{ field.value }}
+      {% endif %}
+    </dd>
+  {% endfor %}
+</dl>
+<h2>Raw event</h2>
+<pre class="raw-event">{{ event.raw }}</pre>
+{% endblock %}
