@@ -30,6 +30,21 @@ services:
       redis:
         condition: service_started
 
+  beat:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    command: celery -A config beat -l info --schedule /tmp/celerybeat-schedule
+    env_file:
+      - .env
+    volumes:
+      - .:/app
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_started
+
   db:
     image: postgres:16
     environment:

@@ -17,6 +17,7 @@ Log and sensor sources will send events to collection components, where events w
 - Python 3.12 and Django 5.2
 - PostgreSQL 16
 - Redis 7 and Celery
+- Fluent Bit
 - Docker Compose
 - pytest and Ruff
 
@@ -43,10 +44,25 @@ Log and sensor sources will send events to collection components, where events w
 
 4. Open [http://localhost:8000/health/](http://localhost:8000/health/) to check service health.
 
+For a VM-based Linux and Nginx log forwarding setup, see the [lab guide](docs/lab.md).
+
 ## Project status
 
-Phase 0 complete, ongoing build.
+Phase 0 and Phase 1 complete: ingestion API, queue and worker, Linux auth and web parsers, event search, retention.
+
+## What works today
+
+- Authenticated batch event ingestion using per-source bearer tokens.
+- Asynchronous event processing with Celery and Redis.
+- Linux authentication and web access log parsing.
+- Event search with filters and free-text matching.
+- Configurable event retention with a management command and scheduled purge.
 
 ## Limitations
 
-This is an early-stage portfolio project, not a production-ready SIEM. Collection, normalisation, detection, and investigation capabilities are planned and are not all implemented yet. Supported devices and log formats will be limited. The health endpoint currently checks database and Redis connectivity only.
+This is an early-stage portfolio project, not a production-ready SIEM. Only Linux authentication and web access parsers are implemented; support for other source types and broader detection and investigation capabilities remains planned. The health endpoint checks database and Redis connectivity only.
+
+- Redis is not durable, so queued events can be lost if Redis crashes.
+- The ingest API uses plain HTTP in the lab. TLS is planned.
+- Free-text search uses substring matching and will not scale to very large volumes.
+- Fluent Bit uses the shipper's default buffering.

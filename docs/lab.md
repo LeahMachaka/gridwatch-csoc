@@ -1,0 +1,145 @@
+# Rebuilding the lab
+
+This guide describes a small Ubuntu VM that forwards SSH authentication and Nginx access logs to a GridWatch instance running on the host.
+
+## Create the VM
+
+Create a VirtualBox VM with these settings:
+
+- Name: `lab-linux-01`
+- OS: Ubuntu Server 24.04
+- Memory: 2048 MB
+- CPUs: 2
+- Disk: 20 GB
+- Network: NAT
+
+In the VM's NAT port forwarding settings, add:
+
+| Name | Protocol | Host IP | Host port | Guest IP | Guest port |
+|---|---|---|---:|---|---:|
+| SSH | TCP |  | 2222 |  | 22 |
+| HTTP | TCP |  | 8080 |  | 80 |
+
+Install Ubuntu Server, then install and enable the required packages:
+
+```sh
+sudo apt update
+sudo apt install -y openssh-server rsyslog nginx curl
+sudo systemctl enable --now ssh rsyslog nginx
+```
+
+From the VM, the host is reachable at `10.0.2.2`. The examples below assume GridWatch is listening on host port `8000`. Add `10.0.2.2` to `ALLOWED_HOSTS` in the host's `.env`, then recreate the web service so it loads the updated value:
+
+```sh
+docker compose up -d --force-recreate web
+```
+
+## Create ingest sources
+
+Create a Source for each source type you plan to use. The command displays its bearer token once. Keep each token private, and do not commit it to the repository.
+
+```sh
+docker compose exec web python manage.py create_source lab-linux-auth linux_auth
+docker compose exec web python manage.py create_source lab-web-access web_access
+docker compose exec web python manage.py create_source lab-windows-security windows_security
+docker compose exec web python manage.py create_source lab-sysmon sysmon
+docker compose exec web python manage.py create_source lab-firewall firewall
+docker compose exec web python manage.py create_source lab-sensor sensor
+```
+
+The current lab configuration uses the `linux_auth` and `web_access` sources. Those are the source types with parsers implemented today.
+
+## Install Fluent Bit
+
+Install Fluent Bit on the VM using its official install script:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/fluent/fluent-bit/master/install.sh | sudo sh
+```
+
+See the [official Ubuntu installation guide](https://docs.fluentbit.io/manual/installation/downloads/linux/ubuntu.md) for package installation details.
+
+Replace the Fluent Bit configuration with the following example. Substitute the token placeholders with the one-time tokens for the matching sources. Keep the token values in this local configuration only.
+
+```ini
+[SERVICE]
+    Flush        1
+    Log_Level    info
+
+[INPUT]
+    Name              tail
+    Path              /var/log/auth.log
+    Tag               gridwatch.linux_auth
+    Key               message
+    DB                /var/lib/fluent-bit/auth.db
+    Read_from_Head    true
+
+[INPUT]
+    Name              tail
+    Path              /var/log/nginx/access.log
+    Tag               gridwatch.web_access
+    Key               message
+    DB                /var/lib/fluent-bit/nginx.db
+    Read_from_Head    true
+
+[FILTER]
+    Name    record_modifier
+    Match   gridwatch.*
+    Record  host lab-linux-01
+
+[OUTPUT]
+    Name                http
+    Match               gridwatch.linux_auth
+    Host                10.0.2.2
+    Port                8000
+    URI                 /api/ingest/
+    Format              json
+    Json_date_key       timestamp
+    Json_date_format    iso8601
+    Header              Authorization Bearer <LINUX_AUTH_SOURCE_TOKEN>
+
+[OUTPUT]
+    Name                http
+    Match               gridwatch.web_access
+    Host                10.0.2.2
+    Port                8000
+    URI                 /api/ingest/
+    Format              json
+    Json_date_key       timestamp
+    Json_date_format    iso8601
+    Header              Authorization Bearer <WEB_ACCESS_SOURCE_TOKEN>
+```
+
+Save the configuration at `/etc/fluent-bit/fluent-bit.conf`. Restrict access to it because it contains bearer tokens:
+
+```sh
+sudo chown root:root /etc/fluent-bit/fluent-bit.conf
+sudo chmod 600 /etc/fluent-bit/fluent-bit.conf
+sudo systemctl restart fluent-bit
+sudo systemctl status fluent-bit
+```
+
+If Fluent Bit is configured to run as a dedicated service user, make sure that user can read the protected configuration without making the tokens world-readable.
+
+## Generate test events
+
+Run these commands from the host. SSH connects through the NAT port forward. Enter an incorrect password for the SSH login attempt.
+
+```sh
+ssh -o PreferredAuthentications=password -o PubkeyAuthentication=no -o NumberOfPasswordPrompts=1 -p 2222 your-vm-user@127.0.0.1
+ssh -p 2222 invalid-lab-user@127.0.0.1
+ssh -p 2222 your-vm-user@127.0.0.1 'sudo id'
+curl -i http://127.0.0.1:8080/
+curl -i http://127.0.0.1:8080/gridwatch-missing-page
+```
+
+Replace `your-vm-user` with the Ubuntu account name. The first SSH command generates a failed password attempt when an incorrect password is entered. The second tests an unknown account. The remaining commands generate a sudo event, a normal web request, and an HTTP 404 request.
+
+Sign in to GridWatch and open the event search page to review ingested events. Event processing is asynchronous, so allow a short time for the worker to process the queue.
+
+## Lab limitations
+
+- NAT makes all VM logins appear to come from `10.0.2.2`, not their original client IP addresses.
+- The lab contains one VM.
+- Traffic and test events are generated manually.
+- The current parsers cover Linux authentication and Nginx web access logs only.
