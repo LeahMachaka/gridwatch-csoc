@@ -1,0 +1,26 @@
+id: LNX-001
+title: Repeated failed SSH logins
+description: Detect repeated failed SSH authentication attempts.
+severity: high
+enabled: true
+attack:
+  technique_id: T1110
+  tactic: credential-access
+  name: Brute Force
+source_types:
+  - linux_auth
+type: threshold
+match:
+  action: login_failed
+  outcome: failure
+group_by:
+  - host_or_device
+  - user
+threshold:
+  count: 5
+  window: 5m
+  distinct: src_ip
+suppress: 10m
+tags:
+  - authentication
+false_positives: Repeated login attempts by a user who has forgotten their password.

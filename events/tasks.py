@@ -5,6 +5,8 @@ from celery import shared_task
 from django.conf import settings
 from django.utils import timezone
 
+from events.detection.alerts import persist_detection
+from events.detection.engine_loader import get_engine
 from events.models import Event, Source
 from events.parsers import generic, get_parser
 from events.retention import purge_old_events
@@ -78,4 +80,22 @@ def process_raw_events(source_id: int, records: list[dict]) -> None:
             )
         )
 
-    Event.objects.bulk_create(events)
+    created_events = Event.objects.bulk_create(events)
+    event_ids = [event.pk for event in created_events if event.pk is not None]
+    if event_ids:
+        evaluate_events.delay(event_ids)
+
+
+@shared_task
+def evaluate_events(event_ids: list[int]) -> None:
+    engine = get_engine()
+    events = Event.objects.filter(pk__in=event_ids).order_by("event_time", "pk")
+    for event in events:
+        try:
+            for detection in engine.evaluate(event):
+                persist_detection(detection)
+        except Exception:
+            logger.exception(
+                "Detection evaluation failed for event id %s",
+                event.pk,
+            )
