@@ -1,0 +1,81 @@
+import logging
+from datetime import datetime
+
+from celery import shared_task
+from django.conf import settings
+from django.utils import timezone
+
+from events.models import Event, Source
+from events.parsers import generic, get_parser
+from events.retention import purge_old_events
+
+logger = logging.getLogger(__name__)
+
+
+@shared_task
+def purge_events() -> int:
+    return purge_old_events(settings.EVENT_RETENTION_DAYS)
+
+
+@shared_task
+def process_raw_events(source_id: int, records: list[dict]) -> None:
+    try:
+        source = Source.objects.get(pk=source_id)
+    except Source.DoesNotExist:
+        logger.warning("Cannot process events for missing source %s", source_id)
+        return
+
+    events = []
+    for record in records:
+        raw = record["message"]
+        record_host = record.get("host")
+        parser = get_parser(source.source_type)
+
+        try:
+            parsed = parser(raw, record_host)
+        except Exception:
+            parsed = None
+
+        if parsed is None:
+            logger.warning(
+                "Parser failed for source %s; using generic parser",
+                source.name,
+            )
+            parsed = generic.parse(raw, record_host)
+
+        values = {
+            **generic.parse(raw, record_host),
+            **parsed,
+        }
+
+        timestamp = record.get("timestamp")
+        record_time = (
+            datetime.fromisoformat(timestamp) if timestamp is not None else None
+        )
+        event_time = record_time or values.get("event_time") or timezone.now()
+        host_or_device = record_host or values.get("host_or_device") or "unknown"
+
+        events.append(
+            Event(
+                event_time=event_time,
+                domain=(
+                    Event.Domain.PHYSICAL
+                    if source.source_type == "sensor"
+                    else Event.Domain.IT
+                ),
+                source=source,
+                source_type=source.source_type,
+                host_or_device=host_or_device,
+                category=values["category"],
+                action=values["action"],
+                outcome=values.get("outcome", Event.Outcome.UNKNOWN),
+                user=values.get("user"),
+                src_ip=values.get("src_ip"),
+                dst_ip=values.get("dst_ip"),
+                severity=values.get("severity", 0),
+                raw=raw,
+                extra=values.get("extra", {}),
+            )
+        )
+
+    Event.objects.bulk_create(events)
