@@ -1,0 +1,8 @@
+name: SQL injection requests
+description: SQL injection patterns appear in request paths.
+source_type: web_access
+host: NetworkSec-Lab
+log: sqli.log
+expect_alerts:
+- rule_id: WEB-002
+  group_key: src_ip=198.51.100.30

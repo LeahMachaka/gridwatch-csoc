@@ -1,0 +1,6 @@
+2026-01-15T12:00:00+00:00 NetworkSec-Lab sshd[1500]: Accepted publickey for alice from 203.0.113.50 port 5300 ssh2
+2026-01-15T12:01:00+00:00 NetworkSec-Lab sshd[1501]: Accepted password for bob from 198.51.100.50 port 5301 ssh2
+2026-01-15T12:02:00+00:00 NetworkSec-Lab sshd[1502]: Failed password for root from 203.0.113.51 port 5302 ssh2
+2026-01-15T12:20:00+00:00 NetworkSec-Lab sshd[1503]: Failed password for guest from 198.51.100.51 port 5303 ssh2
+2026-01-15T12:21:00+00:00 NetworkSec-Lab sudo[1504]: alice : TTY=pts/0 ; PWD=/home/alice ; USER=root ; COMMAND=/usr/bin/id
+2026-01-15T12:22:00+00:00 NetworkSec-Lab sshd[1505]: Accepted password for carol from 203.0.113.52 port 5304 ssh2

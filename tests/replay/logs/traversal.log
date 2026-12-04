@@ -1,0 +1,3 @@
+2026-01-15T12:00:00+00:00 NetworkSec-Lab 203.0.113.40 - - [15/Jan/2026:12:00:00 +0000] "GET /../../../../etc/passwd HTTP/1.1" 404 128 "-" "NetworkSec-Lab/1.0"
+2026-01-15T12:00:05+00:00 NetworkSec-Lab 203.0.113.40 - - [15/Jan/2026:12:00:05 +0000] "GET /files?name=..%2f..%2f..%2fetc%2fpasswd HTTP/1.1" 404 128 "-" "NetworkSec-Lab/1.0"
+2026-01-15T12:00:10+00:00 NetworkSec-Lab 203.0.113.40 - - [15/Jan/2026:12:00:10 +0000] "GET /download?f=%2e%2e%2f%2e%2e%2fwindows%2fwin.ini HTTP/1.1" 404 128 "-" "NetworkSec-Lab/1.0"

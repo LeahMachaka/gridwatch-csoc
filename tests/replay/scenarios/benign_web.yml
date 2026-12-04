@@ -1,0 +1,6 @@
+name: Benign web activity
+description: Normal successful requests and scattered not found responses.
+source_type: web_access
+host: NetworkSec-Lab
+log: benign_web.log
+expect_alerts: []
