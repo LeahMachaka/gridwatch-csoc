@@ -5,9 +5,8 @@ import yaml
 from django.test import override_settings
 from django.utils import timezone
 
-from events.detection import engine_loader
 from events.detection.alerts import persist_detection
-from events.detection.engine import DetectionEngine
+from events.detection.engine import DetectionEngine, reset_engine
 from events.models import Alert, Event, Source, SourceType
 from events.tasks import evaluate_events, process_raw_events
 from tests.detection.utils import build_rule, timestamp
@@ -135,7 +134,7 @@ def test_process_raw_events_evaluates_and_persists_alert(
     tmp_path,
 ):
     write_threshold_rule(tmp_path)
-    engine_loader.reset_engine()
+    reset_engine()
     now = timezone.now().replace(microsecond=0)
     records = [
         {
@@ -159,7 +158,7 @@ def test_process_raw_events_evaluates_and_persists_alert(
     assert alert.attack_technique == "T1110"
     assert alert.event_count == 2
     assert alert.events.count() == 2
-    engine_loader.reset_engine()
+    reset_engine()
 
 
 @pytest.mark.django_db

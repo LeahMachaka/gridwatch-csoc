@@ -2,8 +2,10 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
+from django.conf import settings
+
 from events.detection.fields import get_field
-from events.detection.rules import DetectionRule
+from events.detection.rules import DetectionRule, load_rules
 from events.detection.state import WindowStore, get_store
 
 
@@ -212,3 +214,18 @@ class DetectionEngine:
                     )
                 )
         return detections
+
+
+_engine: DetectionEngine | None = None
+
+
+def get_engine() -> DetectionEngine:
+    global _engine
+    if _engine is None:
+        _engine = DetectionEngine(load_rules(settings.RULES_DIR), get_store())
+    return _engine
+
+
+def reset_engine() -> None:
+    global _engine
+    _engine = None

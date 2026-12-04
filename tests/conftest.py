@@ -8,11 +8,12 @@ def celery_tasks_eager(settings):
 
 @pytest.fixture(autouse=True)
 def memory_detection_store(monkeypatch):
-    from events.detection import engine_loader, state
+    from events.detection import state
+    from events.detection.engine import reset_engine
 
     store = state.MemoryWindowStore()
     monkeypatch.setattr(state, "_store_override", store)
-    engine_loader.reset_engine()
+    reset_engine()
     yield store
     store.clear()
-    engine_loader.reset_engine()
+    reset_engine()

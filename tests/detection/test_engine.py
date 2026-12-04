@@ -1,3 +1,5 @@
+from django.test import override_settings
+
 from events.detection.engine import DetectionEngine
 from tests.detection.utils import build_rule, make_event, timestamp
 
@@ -25,6 +27,27 @@ def test_rules_filter_disabled_and_non_matching_source_types(tmp_path):
     engine = DetectionEngine([rule])
 
     assert engine.evaluate(make_event(1, timestamp(1))) == []
+
+
+def test_get_engine_loads_rules_once_per_process(tmp_path, monkeypatch):
+    import events.detection.engine as engine_module
+
+    build_rule(tmp_path)
+    original_load_rules = engine_module.load_rules
+    load_count = 0
+
+    def counting_load_rules(directory):
+        nonlocal load_count
+        load_count += 1
+        return original_load_rules(directory)
+
+    monkeypatch.setattr(engine_module, "load_rules", counting_load_rules)
+    with override_settings(RULES_DIR=tmp_path):
+        first_engine = engine_module.get_engine()
+        second_engine = engine_module.get_engine()
+
+    assert first_engine is second_engine
+    assert load_count == 1
     rule = build_rule(tmp_path, rule_id="TEST-002")
     assert (
         DetectionEngine([rule]).evaluate(

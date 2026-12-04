@@ -6,7 +6,7 @@ from django.conf import settings
 from django.utils import timezone
 
 from events.detection.alerts import persist_detection
-from events.detection.engine_loader import get_engine
+from events.detection.engine import get_engine
 from events.models import Event, Source
 from events.parsers import generic, get_parser
 from events.retention import purge_old_events
