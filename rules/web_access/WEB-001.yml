@@ -1,0 +1,23 @@
+id: WEB-001
+title: Web scanner burst of 404 responses
+description: Detects twenty or more HTTP 404 responses from one client IP within two minutes.
+severity: medium
+enabled: true
+attack:
+  technique_id: T1595.002
+  tactic: Reconnaissance
+  name: Vulnerability Scanning
+source_types:
+  - web_access
+type: threshold
+match:
+  extra.status: 404
+group_by: src_ip
+threshold:
+  count: 20
+  window: 2m
+suppress: 15m
+tags:
+  - web
+  - scanning
+false_positives: A broken client or a user following many stale links can generate repeated not-found responses from the same address.

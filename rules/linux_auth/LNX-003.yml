@@ -1,0 +1,29 @@
+id: LNX-003
+title: Successful login after repeated failures
+description: Detects a successful SSH login from an account and source IP after at least five failed login events for that same group within ten minutes.
+severity: critical
+enabled: true
+attack:
+  technique_id: T1110
+  tactic: Credential Access
+  name: Brute Force
+source_types:
+  - linux_auth
+type: sequence
+group_by:
+  - src_ip
+  - user
+window: 10m
+steps:
+  - name: failures
+    count: 5
+    match:
+      action: login_failed
+  - name: success
+    match:
+      action: login_success
+suppress: 30m
+tags:
+  - ssh
+  - account-compromise
+false_positives: A legitimate user who recovers access after several mistyped passwords may successfully log in from the same address.

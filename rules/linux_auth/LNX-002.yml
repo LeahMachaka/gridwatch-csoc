@@ -1,0 +1,24 @@
+id: LNX-002
+title: SSH password spraying
+description: Detects failed SSH logins against five or more distinct usernames from one source IP within ten minutes.
+severity: high
+enabled: true
+attack:
+  technique_id: T1110.003
+  tactic: Credential Access
+  name: Password Spraying
+source_types:
+  - linux_auth
+type: threshold
+match:
+  action: login_failed
+group_by: src_ip
+threshold:
+  count: 5
+  window: 10m
+  distinct: user
+suppress: 15m
+tags:
+  - ssh
+  - password-spraying
+false_positives: An administrator testing access to several accounts from one jump host can resemble password spraying.

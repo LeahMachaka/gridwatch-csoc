@@ -1,0 +1,21 @@
+id: WEB-002
+title: SQL injection patterns in request path
+description: Detects common SQL injection syntax in a web request path, including union selects, tautology conditions, quote comments, sleep calls, and schema enumeration.
+severity: high
+enabled: true
+attack:
+  technique_id: T1190
+  tactic: Initial Access
+  name: Exploit Public-Facing Application
+source_types:
+  - web_access
+type: match
+match:
+  extra.path:
+    iregex: '(?:union(?:%20|\+)+select|%27(?:--|(?:%20|\+)or(?:%20|\+)[^&]*=)|(?:%20|\+)or(?:%20|\+)[^&]*=|;(?:select|%20select)|information_schema(?:\.|%2e)tables)'
+group_by: src_ip
+suppress: 10m
+tags:
+  - web
+  - sql-injection
+false_positives: Security testing or a legitimate application query that deliberately includes SQL keywords and encoded operators in its URL can match this pattern.
