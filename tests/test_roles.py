@@ -15,17 +15,34 @@ from events.roles import ROLE_PERMISSIONS, user_role
 @pytest.mark.django_db
 def test_role_groups_exist_with_expected_permissions():
     expected_by_role = {
-        "Viewer": {"events.view_event", "events.view_alert"},
+        "Viewer": {
+            "events.view_event",
+            "events.view_alert",
+            "events.view_case",
+            "events.view_casenote",
+        },
         "Analyst": {
             "events.view_event",
             "events.view_alert",
+            "events.view_case",
+            "events.view_casenote",
             "events.change_alert",
+            "events.add_case",
+            "events.change_case",
+            "events.add_casenote",
+            "events.export_report",
         },
         "Admin": {
             "events.view_event",
             "events.view_alert",
+            "events.view_case",
+            "events.view_casenote",
             "events.change_alert",
             "events.view_auditlog",
+            "events.add_case",
+            "events.change_case",
+            "events.add_casenote",
+            "events.export_report",
         },
     }
     assert {

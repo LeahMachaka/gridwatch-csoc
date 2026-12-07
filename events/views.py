@@ -15,10 +15,26 @@ from rest_framework.views import APIView
 
 from events.audit import ALERT_ASSIGNED, ALERT_STATUS_CHANGED, audit_log
 from events.authentication import SourceTokenAuthentication
-from events.forms import AlertAssignmentForm, AlertStatusForm
+from events.cases import (
+    add_note,
+    assign_case,
+    change_case_status,
+    close_case,
+    create_case_from_alert,
+    link_alert,
+)
+from events.forms import (
+    AlertAssignmentForm,
+    AlertStatusForm,
+    CaseAssignmentForm,
+    CaseCloseForm,
+    CaseNoteForm,
+    CasePromoteForm,
+    CaseStatusForm,
+)
 from events.ingest import enqueue_raw_events
 from events.mixins import RolePermissionMixin
-from events.models import Alert, AuditLog, Event
+from events.models import Alert, AuditLog, Case, Event
 from events.permissions import IsIngestSource
 from events.serializers import BatchSerializer
 from events.triage import assign_alert, change_alert_status
@@ -250,9 +266,43 @@ class AlertDetailView(RolePermissionMixin, DetailView):
                 "assignment_form": AlertAssignmentForm(
                     initial={"assignee": self.object.assigned_to_id}
                 ),
+                "case_promote_form": CasePromoteForm(),
             }
         )
         return context
+
+
+class AlertPromoteView(RolePermissionMixin, View):
+    required_permissions = ("events.add_case",)
+
+    def dispatch(self, request, *args, **kwargs):
+        if request.method == "POST" and request.POST.get("action") == "link":
+            self.required_permissions = ("events.change_case",)
+        return super().dispatch(request, *args, **kwargs)
+
+    def post(self, request, pk):
+        alert = Alert.objects.get(pk=pk)
+        form = CasePromoteForm(request.POST)
+        if not form.is_valid():
+            messages.error(request, "; ".join(
+                error
+                for errors in form.errors.values()
+                for error in errors
+            ))
+            return redirect("alert-detail", pk=alert.pk)
+
+        if form.cleaned_data["action"] == CasePromoteForm.ACTION_CREATE:
+            case = create_case_from_alert(alert, request.user)
+            messages.success(request, "Case created from alert.")
+        else:
+            case = form.cleaned_data["case"]
+            try:
+                link_alert(case, alert, request.user)
+            except ValidationError as exc:
+                messages.error(request, " ".join(exc.messages))
+                return redirect("alert-detail", pk=alert.pk)
+            messages.success(request, "Alert added to case.")
+        return redirect("case-detail", pk=case.pk)
 
 
 class AlertStatusView(RolePermissionMixin, View):
@@ -355,6 +405,161 @@ class AuditLogView(RolePermissionMixin, ListView):
             )
         context["filters"] = self.filters
         return context
+
+
+class CaseListView(RolePermissionMixin, ListView):
+    required_permissions = ("events.view_case",)
+    model = Case
+    template_name = "events/case_list.html"
+    context_object_name = "cases"
+    paginate_by = 25
+
+    def get_queryset(self):
+        queryset = Case.objects.select_related("owner", "created_by")
+        self.filters = {
+            key: self.request.GET.get(key, "").strip()
+            for key in ("status", "owner")
+        }
+        if self.filters["status"] and self.filters["status"] in Case.Status.values:
+            queryset = queryset.filter(status=self.filters["status"])
+        if self.filters["owner"] == "me":
+            queryset = queryset.filter(owner=self.request.user)
+        elif self.filters["owner"] == "unassigned":
+            queryset = queryset.filter(owner__isnull=True)
+        elif self.filters["owner"].isdecimal():
+            queryset = queryset.filter(owner_id=self.filters["owner"])
+        return queryset.order_by("-created_at", "-pk")
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context.update(
+            {
+                "filters": self.filters,
+                "statuses": Case.Status.choices,
+                "owners": get_user_model().objects.order_by("username"),
+            }
+        )
+        return context
+
+
+class CaseDetailView(RolePermissionMixin, DetailView):
+    required_permissions = ("events.view_case",)
+    model = Case
+    template_name = "events/case_detail.html"
+    context_object_name = "case"
+
+    def get_queryset(self):
+        return Case.objects.select_related("owner", "created_by").prefetch_related(
+            "alerts"
+        )
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        event_ids = self.object.alerts.values_list("events__pk", flat=True)
+        timeline = list(
+            Event.objects.filter(pk__in=event_ids)
+            .order_by("event_time", "pk")
+            .distinct()[:301]
+        )
+        context.update(
+            {
+                "linked_alerts": self.object.alerts.order_by(
+                    "-last_event_time", "-pk"
+                ),
+                "activities": self.object.activities.select_related("actor").all(),
+                "notes": self.object.notes.select_related("author").all(),
+                "evidence_timeline": timeline[:300],
+                "timeline_has_more": len(timeline) > 300,
+                "note_form": CaseNoteForm(),
+                "status_form": CaseStatusForm(initial={"status": self.object.status}),
+                "assignment_form": CaseAssignmentForm(
+                    initial={"owner": self.object.owner_id}
+                ),
+                "close_form": CaseCloseForm(),
+            }
+        )
+        return context
+
+
+class CaseNoteView(RolePermissionMixin, View):
+    required_permissions = ("events.add_casenote",)
+
+    def post(self, request, pk):
+        case = Case.objects.get(pk=pk)
+        form = CaseNoteForm(request.POST)
+        if not form.is_valid():
+            messages.error(request, "; ".join(
+                error
+                for errors in form.errors.values()
+                for error in errors
+            ))
+        else:
+            try:
+                add_note(case, request.user, form.cleaned_data["body"])
+            except ValidationError as exc:
+                messages.error(request, " ".join(exc.messages))
+            else:
+                messages.success(request, "Investigation note added.")
+        return redirect("case-detail", pk=case.pk)
+
+
+class CaseStatusView(RolePermissionMixin, View):
+    required_permissions = ("events.change_case",)
+
+    def post(self, request, pk):
+        case = Case.objects.get(pk=pk)
+        form = CaseStatusForm(request.POST)
+        if not form.is_valid():
+            messages.error(request, "Select a valid case status.")
+        else:
+            try:
+                change_case_status(case, form.cleaned_data["status"], request.user)
+            except ValidationError as exc:
+                messages.error(request, " ".join(exc.messages))
+            else:
+                messages.success(request, "Case status updated.")
+        return redirect("case-detail", pk=case.pk)
+
+
+class CaseAssignView(RolePermissionMixin, View):
+    required_permissions = ("events.change_case",)
+
+    def post(self, request, pk):
+        case = Case.objects.get(pk=pk)
+        form = CaseAssignmentForm(request.POST)
+        if not form.is_valid():
+            messages.error(request, "Select a valid case owner.")
+        else:
+            assign_case(case, form.cleaned_data["owner"], request.user)
+            messages.success(request, "Case owner updated.")
+        return redirect("case-detail", pk=case.pk)
+
+
+class CaseCloseView(RolePermissionMixin, View):
+    required_permissions = ("events.change_case",)
+
+    def post(self, request, pk):
+        case = Case.objects.get(pk=pk)
+        form = CaseCloseForm(request.POST)
+        if not form.is_valid():
+            messages.error(request, "; ".join(
+                error
+                for errors in form.errors.values()
+                for error in errors
+            ))
+        else:
+            try:
+                close_case(
+                    case,
+                    request.user,
+                    form.cleaned_data["outcome"],
+                    form.cleaned_data["summary"],
+                )
+            except ValidationError as exc:
+                messages.error(request, " ".join(exc.messages))
+            else:
+                messages.success(request, "Case closed.")
+        return redirect("case-detail", pk=case.pk)
 
 
 class IngestView(APIView):

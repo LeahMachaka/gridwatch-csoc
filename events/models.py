@@ -131,6 +131,128 @@ class Alert(models.Model):
         return f"{self.rule_id}: {self.summary}"
 
 
+class AppendOnlyQuerySet(QuerySet):
+    def update(self, **kwargs):
+        raise RuntimeError("Append-only records cannot be updated.")
+
+    def delete(self):
+        raise RuntimeError("Append-only records cannot be deleted.")
+
+
+class Case(models.Model):
+    class Status(models.TextChoices):
+        OPEN = "open", "Open"
+        IN_PROGRESS = "in_progress", "In progress"
+        CLOSED = "closed", "Closed"
+
+    class Outcome(models.TextChoices):
+        TRUE_POSITIVE = "true_positive", "True positive"
+        FALSE_POSITIVE = "false_positive", "False positive"
+        BENIGN = "benign", "Benign"
+
+    title = models.CharField(max_length=200)
+    description = models.TextField(blank=True)
+    severity = models.PositiveSmallIntegerField(choices=Alert.Severity.choices)
+    status = models.CharField(
+        max_length=20,
+        choices=Status.choices,
+        default=Status.OPEN,
+    )
+    outcome = models.CharField(
+        max_length=20,
+        choices=Outcome.choices,
+        blank=True,
+    )
+    closing_summary = models.TextField(blank=True)
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="owned_cases",
+    )
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="created_cases",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    closed_at = models.DateTimeField(null=True, blank=True)
+    alerts = models.ManyToManyField(Alert, blank=True, related_name="cases")
+
+    class Meta:
+        ordering = ["-created_at"]
+        permissions = [("export_report", "Can export incident reports")]
+
+    def __str__(self):
+        return self.title
+
+
+class CaseNote(models.Model):
+    objects = AppendOnlyQuerySet.as_manager()
+
+    case = models.ForeignKey(Case, on_delete=models.CASCADE, related_name="notes")
+    author = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="case_notes",
+    )
+    body = models.TextField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def save(self, *args, **kwargs):
+        if self.pk is not None:
+            raise RuntimeError("Case notes cannot be updated.")
+        return super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise RuntimeError("Case notes cannot be deleted.")
+
+
+class CaseActivity(models.Model):
+    objects = AppendOnlyQuerySet.as_manager()
+
+    class Kind(models.TextChoices):
+        CREATED = "created", "Created"
+        NOTE = "note", "Note"
+        STATUS_CHANGE = "status_change", "Status change"
+        ALERT_LINKED = "alert_linked", "Alert linked"
+        ASSIGNED = "assigned", "Assigned"
+        CLOSED = "closed", "Closed"
+
+    case = models.ForeignKey(
+        Case,
+        on_delete=models.CASCADE,
+        related_name="activities",
+    )
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="case_activities",
+    )
+    kind = models.CharField(max_length=20, choices=Kind.choices)
+    detail = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-pk"]
+
+    def save(self, *args, **kwargs):
+        if self.pk is not None:
+            raise RuntimeError("Case activities cannot be updated.")
+        return super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise RuntimeError("Case activities cannot be deleted.")
+
+
 class AuditLogQuerySet(QuerySet):
     def update(self, **kwargs):
         raise RuntimeError("Audit log entries cannot be updated.")

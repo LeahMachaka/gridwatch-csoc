@@ -9,6 +9,13 @@ from events.views import (
     AlertListView,
     AlertStatusView,
     AuditLogView,
+    AlertPromoteView,
+    CaseAssignView,
+    CaseCloseView,
+    CaseDetailView,
+    CaseListView,
+    CaseNoteView,
+    CaseStatusView,
     IngestView,
 )
 
@@ -30,6 +37,17 @@ urlpatterns = [
         AlertAssignView.as_view(),
         name="alert-assign",
     ),
+    path(
+        "alerts/<int:pk>/promote/",
+        AlertPromoteView.as_view(),
+        name="alert-promote",
+    ),
+    path("cases/", CaseListView.as_view(), name="case-list"),
+    path("cases/<int:pk>/", CaseDetailView.as_view(), name="case-detail"),
+    path("cases/<int:pk>/note/", CaseNoteView.as_view(), name="case-note"),
+    path("cases/<int:pk>/status/", CaseStatusView.as_view(), name="case-status"),
+    path("cases/<int:pk>/assign/", CaseAssignView.as_view(), name="case-assign"),
+    path("cases/<int:pk>/close/", CaseCloseView.as_view(), name="case-close"),
     path("events/", include("events.urls")),
     path(
         "",

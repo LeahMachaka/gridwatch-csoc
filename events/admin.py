@@ -1,6 +1,14 @@
 from django.contrib import admin
 
-from events.models import Alert, AuditLog, Event, Source
+from events.models import (
+    Alert,
+    AuditLog,
+    Case,
+    CaseActivity,
+    CaseNote,
+    Event,
+    Source,
+)
 
 
 @admin.register(Source)
@@ -61,6 +69,61 @@ class AuditLogAdmin(admin.ModelAdmin):
 
     def get_readonly_fields(self, request, obj=None):
         return tuple(field.name for field in self.model._meta.fields)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(Case)
+class CaseAdmin(admin.ModelAdmin):
+    list_display = ("title", "severity", "status", "owner", "created_at")
+    list_filter = ("severity", "status")
+    search_fields = ("title", "description")
+    readonly_fields = (
+        "severity",
+        "status",
+        "outcome",
+        "closing_summary",
+        "owner",
+        "created_by",
+        "created_at",
+        "updated_at",
+        "closed_at",
+        "alerts",
+    )
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(CaseNote)
+class CaseNoteAdmin(admin.ModelAdmin):
+    list_display = ("case", "author", "created_at")
+    readonly_fields = ("case", "author", "body", "created_at")
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(CaseActivity)
+class CaseActivityAdmin(admin.ModelAdmin):
+    list_display = ("case", "kind", "actor", "created_at")
+    readonly_fields = ("case", "actor", "kind", "detail", "created_at")
 
     def has_add_permission(self, request):
         return False

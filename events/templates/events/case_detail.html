@@ -1,0 +1,122 @@
+{% extends "events/base.html" %}
+{% load tz %}
+
+{% block title %}{{ case.title }} | Gridwatch{% endblock %}
+
+{% block content %}
+<p><a href="{% url 'case-list' %}">Back to cases</a></p>
+<h1>{{ case.title }}</h1>
+<dl class="event-fields">
+  <dt>Status</dt><dd>{{ case.get_status_display }}</dd>
+  <dt>Severity</dt><dd>{{ case.get_severity_display }}</dd>
+  <dt>Outcome</dt><dd>{{ case.get_outcome_display|default:"Not closed" }}</dd>
+  <dt>Owner</dt><dd>{{ case.owner.get_username|default:"Unassigned" }}</dd>
+  <dt>Description</dt><dd>{{ case.description|linebreaksbr }}</dd>
+  {% if case.closing_summary %}
+    <dt>Closing summary</dt><dd>{{ case.closing_summary|linebreaksbr }}</dd>
+  {% endif %}
+  <dt>Created (UTC)</dt><dd>{{ case.created_at|timezone:"UTC"|date:"Y-m-d H:i:s" }}</dd>
+  {% if case.closed_at %}
+    <dt>Closed (UTC)</dt><dd>{{ case.closed_at|timezone:"UTC"|date:"Y-m-d H:i:s" }}</dd>
+  {% endif %}
+</dl>
+
+{% if perms.events.change_case %}
+  <section class="triage-controls">
+    {% if case.status != "closed" %}
+      <h2>Update case</h2>
+      <form method="post" action="{% url 'case-status' case.pk %}">
+        {% csrf_token %}
+        {{ status_form.as_p }}
+        <button type="submit">Update status</button>
+      </form>
+      <form method="post" action="{% url 'case-assign' case.pk %}">
+        {% csrf_token %}
+        {{ assignment_form.as_p }}
+        <button type="submit">Assign owner</button>
+      </form>
+      <h3>Close case</h3>
+      <form method="post" action="{% url 'case-close' case.pk %}">
+        {% csrf_token %}
+        {{ close_form.as_p }}
+        <button type="submit">Close case</button>
+      </form>
+    {% endif %}
+  </section>
+{% endif %}
+
+<h2>Linked alerts</h2>
+<div class="table-wrap">
+  <table>
+    <thead><tr><th>Rule</th><th>Severity</th><th>Status</th><th>Group</th></tr></thead>
+    <tbody>
+      {% for alert in linked_alerts %}
+        <tr>
+          <td><a href="{% url 'alert-detail' alert.pk %}">{{ alert.rule_id }}: {{ alert.rule_title }}</a></td>
+          <td>{{ alert.get_severity_display }}</td>
+          <td>{{ alert.get_status_display }}</td>
+          <td>{{ alert.group_key }}</td>
+        </tr>
+      {% empty %}
+        <tr><td class="empty" colspan="4">No linked alerts.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<h2>Evidence timeline</h2>
+{% if timeline_has_more %}<p>Showing the first 300 events. More events are available.</p>{% endif %}
+<div class="table-wrap">
+  <table>
+    <thead><tr><th>Time (UTC)</th><th>Host</th><th>Action</th><th>Outcome</th><th>Raw</th><th>Event</th></tr></thead>
+    <tbody>
+      {% for event in evidence_timeline %}
+        <tr>
+          <td>{{ event.event_time|timezone:"UTC"|date:"Y-m-d H:i:s" }}</td>
+          <td>{{ event.host_or_device }}</td>
+          <td>{{ event.action }}</td>
+          <td>{{ event.get_outcome_display }}</td>
+          <td>{{ event.raw|truncatechars:160 }}</td>
+          <td><a href="{% url 'events:detail' event.pk %}">View event {{ event.pk }}</a></td>
+        </tr>
+      {% empty %}
+        <tr><td class="empty" colspan="6">No linked event evidence.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<h2>Investigation log</h2>
+<ol>
+  {% for activity in activities %}
+    <li>
+      {{ activity.created_at|timezone:"UTC"|date:"Y-m-d H:i:s" }} UTC,
+      {{ activity.get_kind_display }} by {{ activity.actor.get_username|default:"System" }}:
+      {{ activity.detail }}
+    </li>
+  {% empty %}
+    <li>No activity recorded.</li>
+  {% endfor %}
+</ol>
+
+<h2>Notes</h2>
+<ol>
+  {% for note in notes %}
+    <li>
+      <time>{{ note.created_at|timezone:"UTC"|date:"Y-m-d H:i:s" }} UTC</time>
+      by {{ note.author.get_username|default:"System" }}:
+      <div>{{ note.body|linebreaksbr }}</div>
+    </li>
+  {% empty %}
+    <li>No notes.</li>
+  {% endfor %}
+</ol>
+{% if perms.events.add_casenote and case.status != "closed" %}
+  <h3>Add investigation note</h3>
+  <form method="post" action="{% url 'case-note' case.pk %}">
+    {% csrf_token %}
+    {{ note_form.as_p }}
+    <button type="submit">Add note</button>
+  </form>
+{% endif %}
+{% endblock %}
