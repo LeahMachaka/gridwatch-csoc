@@ -2,7 +2,7 @@
 
 ## Overview
 
-GridWatch is a SIEM I am building as a hands-on portfolio project. It collects logs from Linux servers, web servers and Windows hosts, along with events from physical infrastructure sensors, normalises them into one schema, and applies detection and correlation rules to raise alerts for investigation. Rules are mapped to MITRE ATT&CK. Treating physical sensor events as a first-class log source is the main design focus.
+GridWatch is a SIEM I am building as a hands-on portfolio project. It collects logs from Linux servers, web servers and Windows hosts, along with events from physical infrastructure sensors, normalises them into one schema, and applies detection and correlation rules to raise alerts for investigation. Rules are mapped to ATT&CK techniques. Treating physical sensor events as a first-class log source is the main design focus.
 
 ## Scope
 
@@ -48,7 +48,7 @@ For a VM-based Linux and Nginx log forwarding setup, see the [lab guide](docs/la
 
 ## Project status
 
-Phase 0 and Phase 1 complete: ingestion API, queue and worker, Linux auth and web parsers, event search, retention.
+Phase 0, 1 and 2 complete.
 
 ## What works today
 
@@ -57,6 +57,10 @@ Phase 0 and Phase 1 complete: ingestion API, queue and worker, Linux auth and we
 - Linux authentication and web access log parsing.
 - Event search with filters and free-text matching.
 - Configurable event retention with a management command and scheduled purge.
+- A detection engine with eight YAML rules for Linux authentication and web access events.
+- A replay harness with synthetic, recorded, and benign log scenarios.
+- An attack results table in [docs/results.md](docs/results.md).
+- Detection rule formats, validation, replay workflows, and limitations in [docs/detection.md](docs/detection.md).
 
 ## Limitations
 
@@ -66,3 +70,4 @@ This is an early-stage portfolio project, not a production-ready SIEM. Only Linu
 - The ingest API uses plain HTTP in the lab. TLS is planned.
 - Free-text search uses substring matching and will not scale to very large volumes.
 - Fluent Bit uses the shipper's default buffering.
+- Detection engine limitations are documented in [docs/detection.md](docs/detection.md#limitations).

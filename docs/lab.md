@@ -1,12 +1,12 @@
 # Rebuilding the lab
 
-This guide describes a small Ubuntu VM that forwards SSH authentication and Nginx access logs to a GridWatch instance running on the host.
+This guide describes the `NetworkSec-Lab` Ubuntu VM, which forwards SSH authentication and Nginx access logs to a GridWatch instance running on the host.
 
 ## Create the VM
 
 Create a VirtualBox VM with these settings:
 
-- Name: `lab-linux-01`
+- Name: `NetworkSec-Lab`
 - OS: Ubuntu Server 24.04
 - Memory: 2048 MB
 - CPUs: 2
@@ -85,7 +85,7 @@ Replace the Fluent Bit configuration with the following example. Substitute the 
 [FILTER]
     Name    record_modifier
     Match   gridwatch.*
-    Record  host lab-linux-01
+    Record  host NetworkSec-Lab
 
 [OUTPUT]
     Name                http
@@ -121,19 +121,25 @@ sudo systemctl status fluent-bit
 
 If Fluent Bit is configured to run as a dedicated service user, make sure that user can read the protected configuration without making the tokens world-readable.
 
+## Attack tools
+
+The attacks recorded in [docs/results.md](results.md) were initiated from inside `NetworkSec-Lab` against the VM's own SSH and Nginx services. Hydra was used for SSH login attempts, Nikto for web scanning, and curl for targeted web requests. Local account creation and sudo failure tests were performed on the VM itself. Running attacks from the target VM means their source address is `127.0.0.1`.
+
+For traffic sent from the host through the NAT port forward, the VM sees the source address `10.0.2.2`.
+
 ## Generate test events
 
 Run these commands from the host. SSH connects through the NAT port forward. Enter an incorrect password for the SSH login attempt.
 
 ```sh
-ssh -o PreferredAuthentications=password -o PubkeyAuthentication=no -o NumberOfPasswordPrompts=1 -p 2222 your-vm-user@127.0.0.1
-ssh -p 2222 invalid-lab-user@127.0.0.1
-ssh -p 2222 your-vm-user@127.0.0.1 'sudo id'
+ssh -o PreferredAuthentications=password -o PubkeyAuthentication=no -o NumberOfPasswordPrompts=1 -p 2222 "${VM_ACCOUNT}@127.0.0.1"
+ssh -p 2222 "${UNKNOWN_ACCOUNT}@127.0.0.1"
+ssh -p 2222 "${VM_ACCOUNT}@127.0.0.1" 'sudo id'
 curl -i http://127.0.0.1:8080/
 curl -i http://127.0.0.1:8080/gridwatch-missing-page
 ```
 
-Replace `your-vm-user` with the Ubuntu account name. The first SSH command generates a failed password attempt when an incorrect password is entered. The second tests an unknown account. The remaining commands generate a sudo event, a normal web request, and an HTTP 404 request.
+Set `VM_ACCOUNT` to the authorized Ubuntu account and `UNKNOWN_ACCOUNT` to a nonexistent account name for the test. The first SSH command generates a failed password attempt when an incorrect password is entered. The second tests an unknown account. The remaining commands generate a sudo event, a normal web request, and an HTTP 404 request.
 
 Sign in to GridWatch and open the event search page to review ingested events. Event processing is asynchronous, so allow a short time for the worker to process the queue.
 
