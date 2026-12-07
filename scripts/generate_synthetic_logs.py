@@ -23,7 +23,7 @@ def main() -> None:
         (LOG_DIR / scenario["log"]).write_text(
             "\n".join(lines) + "\n",
             encoding="utf-8",
-            newline="\r\n",
+            newline="\n",
         )
         (SCENARIO_DIR / f"{scenario_id}.yml").write_text(
             yaml.safe_dump(
@@ -33,7 +33,7 @@ def main() -> None:
                 default_flow_style=False,
             ),
             encoding="utf-8",
-            newline="\r\n",
+            newline="\n",
         )
     print(f"Wrote deterministic replay files to {LOG_DIR} and {SCENARIO_DIR}.")
 
