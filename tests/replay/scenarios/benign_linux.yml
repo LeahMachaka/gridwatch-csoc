@@ -1,0 +1,6 @@
+name: Benign Linux activity
+description: Normal logins, isolated failures, and sudo use.
+source_type: linux_auth
+host: NetworkSec-Lab
+log: benign_linux.log
+expect_alerts: []

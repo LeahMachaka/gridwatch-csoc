@@ -1,0 +1,21 @@
+id: WEB-003
+title: Directory traversal attempts
+description: Detects parent-directory traversal in a web request path using literal, URL-encoded, or double-encoded separators and dot segments.
+severity: high
+enabled: true
+attack:
+  technique_id: T1190
+  tactic: Initial Access
+  name: Exploit Public-Facing Application
+source_types:
+  - web_access
+type: match
+match:
+  extra.path:
+    iregex: '(?:\.\.(?:/|%2f|%252f|\\|%5c|%255c)|%2e%2e(?:/|%2f|%252f|%5c|%255c)|%252e%252e(?:/|%2f|%252f|%5c|%255c))'
+group_by: src_ip
+suppress: 10m
+tags:
+  - web
+  - path-traversal
+false_positives: A legitimate URL that intentionally addresses parent-relative resources may contain traversal syntax and should be reviewed in its application context.

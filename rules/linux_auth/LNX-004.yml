@@ -1,0 +1,23 @@
+id: LNX-004
+title: Repeated sudo failures
+description: Detects three or more failed sudo authentication attempts for the same user within ten minutes.
+severity: medium
+enabled: true
+attack:
+  technique_id: T1548.003
+  tactic: Privilege Escalation
+  name: Sudo and Sudo Caching
+source_types:
+  - linux_auth
+type: threshold
+match:
+  action: sudo_failed
+group_by: user
+threshold:
+  count: 3
+  window: 10m
+suppress: 15m
+tags:
+  - sudo
+  - privilege-escalation
+false_positives: A user who repeatedly enters an incorrect password while running an authorized administrative command can trigger this rule.

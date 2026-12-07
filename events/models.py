@@ -1,4 +1,4 @@
-from django.core.validators import MaxValueValidator
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 
 
@@ -71,3 +71,50 @@ class Event(models.Model):
 
     def __str__(self):
         return f"{self.action} on {self.host_or_device} at {self.event_time}"
+
+
+class Alert(models.Model):
+    class Severity(models.IntegerChoices):
+        LOW = 1, "Low"
+        MEDIUM = 2, "Medium"
+        HIGH = 3, "High"
+        CRITICAL = 4, "Critical"
+
+    class Status(models.TextChoices):
+        NEW = "new", "New"
+        INVESTIGATING = "investigating", "Investigating"
+        FALSE_POSITIVE = "false_positive", "False positive"
+        TRUE_POSITIVE = "true_positive", "True positive"
+
+    rule_id = models.CharField(max_length=64, db_index=True)
+    rule_title = models.CharField(max_length=255)
+    severity = models.PositiveSmallIntegerField(
+        choices=Severity.choices,
+        validators=[
+            MinValueValidator(Severity.LOW),
+            MaxValueValidator(Severity.CRITICAL),
+        ],
+    )
+    attack_technique = models.CharField(max_length=16, blank=True)
+    group_key = models.CharField(max_length=1024)
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.NEW)
+    summary = models.TextField()
+    first_event_time = models.DateTimeField()
+    last_event_time = models.DateTimeField()
+    event_count = models.PositiveIntegerField()
+    events = models.ManyToManyField(Event, blank=True, related_name="alerts")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        indexes = [
+            models.Index(
+                fields=["rule_id", "group_key", "last_event_time"],
+                name="alerts_rule_group_time_idx",
+            ),
+            models.Index(fields=["status"], name="alerts_status_idx"),
+            models.Index(fields=["created_at"], name="alerts_created_idx"),
+        ]
+
+    def __str__(self):
+        return f"{self.rule_id}: {self.summary}"

@@ -13,6 +13,12 @@ ACCESS_LOG_RE = re.compile(
     r'"(?P<referrer>(?:\\.|[^"\\\r\n]){0,2048})" '
     r'"(?P<user_agent>(?:\\.|[^"\\\r\n]){0,512})"$'
 )
+SYSLOG_RE = re.compile(
+    r"^(?P<timestamp>\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}"
+    r"(?:\.\d{1,9})?(?:Z|[+-]\d{2}:\d{2})) "
+    r"(?P<host>[A-Za-z0-9][A-Za-z0-9._-]{0,254}) "
+    r"(?P<message>[^\r\n]{1,4096})$"
+)
 REQUEST_RE = re.compile(
     r"^(?P<method>[A-Za-z!#$%&'*+.^_`|~-]{1,32}) "
     r"(?P<path>\S{1,2048}) (?P<protocol>HTTP/\d(?:\.\d)?)$"
@@ -23,14 +29,25 @@ def parse(raw: str, host: str | None) -> dict[str, Any] | None:
     if not isinstance(raw, str):
         return None
 
+    syslog_match = SYSLOG_RE.fullmatch(raw)
+    syslog_time = None
+    if syslog_match is not None:
+        try:
+            syslog_time = datetime.fromisoformat(
+                syslog_match["timestamp"].replace("Z", "+00:00")
+            ).astimezone(timezone.utc)
+        except (ValueError, OverflowError):
+            return None
+        host = host or syslog_match["host"]
+        raw = syslog_match["message"]
+
     match = ACCESS_LOG_RE.fullmatch(raw)
     if match is None:
         return None
 
     try:
-        event_time = datetime.strptime(
-            match["timestamp"],
-            "%d/%b/%Y:%H:%M:%S %z",
+        event_time = syslog_time or datetime.strptime(
+            match["timestamp"], "%d/%b/%Y:%H:%M:%S %z"
         ).astimezone(timezone.utc)
         src_ip = str(ipaddress.ip_address(match["src_ip"]))
         status = int(match["status"])

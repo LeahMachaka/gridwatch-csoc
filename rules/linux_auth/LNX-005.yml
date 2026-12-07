@@ -1,0 +1,20 @@
+id: LNX-005
+title: New local user account created
+description: Detects creation of a local user account on a Linux host.
+severity: medium
+enabled: true
+attack:
+  technique_id: T1136.001
+  tactic: Persistence
+  name: Local Account
+source_types:
+  - linux_auth
+type: match
+match:
+  action: user_created
+group_by: user
+suppress: 1h
+tags:
+  - account-management
+  - persistence
+false_positives: An approved system administrator or package installation may create a local service or user account.

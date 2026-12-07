@@ -1,0 +1,10 @@
+name: Successful login after repeated failures
+description: An accepted SSH login follows repeated failures.
+source_type: linux_auth
+host: NetworkSec-Lab
+log: success_after_failures.log
+expect_alerts:
+- rule_id: LNX-001
+  group_key: src_ip=203.0.113.20,user=deploy
+- rule_id: LNX-003
+  group_key: src_ip=203.0.113.20,user=deploy

@@ -1,0 +1,8 @@
+name: Repeated sudo failures
+description: Three sudo authentication failures by one account.
+source_type: linux_auth
+host: NetworkSec-Lab
+log: sudo_failures.log
+expect_alerts:
+- rule_id: LNX-004
+  group_key: user=alice

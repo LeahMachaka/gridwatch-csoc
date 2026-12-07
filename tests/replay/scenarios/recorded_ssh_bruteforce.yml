@@ -1,0 +1,10 @@
+name: Recorded SSH brute force
+description: Recorded SSH failures generate brute force alerts for invalid and test users.
+source_type: linux_auth
+host: NetworkSec-Lab
+log: recorded_ssh_bruteforce.log
+expect_alerts:
+- rule_id: LNX-001
+  group_key: src_ip=203.0.113.50,user=fakeuser
+- rule_id: LNX-001
+  group_key: src_ip=203.0.113.50,user=testuser

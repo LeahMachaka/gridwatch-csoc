@@ -1,0 +1,8 @@
+name: Directory traversal requests
+description: Traversal payloads appear in request paths.
+source_type: web_access
+host: NetworkSec-Lab
+log: traversal.log
+expect_alerts:
+- rule_id: WEB-003
+  group_key: src_ip=203.0.113.40

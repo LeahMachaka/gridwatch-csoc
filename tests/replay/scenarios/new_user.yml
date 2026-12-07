@@ -1,0 +1,8 @@
+name: New local user
+description: A local account is created.
+source_type: linux_auth
+host: NetworkSec-Lab
+log: new_user.log
+expect_alerts:
+- rule_id: LNX-005
+  group_key: user=buildbot

@@ -1,0 +1,25 @@
+id: LNX-001
+title: SSH brute force against one account
+description: Detects five or more failed SSH password attempts from one source IP against the same account within five minutes.
+severity: high
+enabled: true
+attack:
+  technique_id: T1110.001
+  tactic: Credential Access
+  name: Password Guessing
+source_types:
+  - linux_auth
+type: threshold
+match:
+  action: login_failed
+group_by:
+  - src_ip
+  - user
+threshold:
+  count: 5
+  window: 5m
+suppress: 15m
+tags:
+  - ssh
+  - brute-force
+false_positives: A user repeatedly mistyping a password while connecting from one workstation may produce several failures for the same account.

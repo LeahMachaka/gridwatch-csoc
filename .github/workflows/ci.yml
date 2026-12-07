@@ -37,4 +37,5 @@ jobs:
           python-version: "3.12"
       - run: pip install -r requirements/dev.txt
       - run: ruff check .
+      - run: python manage.py check_rules
       - run: pytest
