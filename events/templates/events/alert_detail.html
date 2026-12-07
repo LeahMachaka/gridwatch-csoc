@@ -22,6 +22,24 @@
   <dt>Resolution note</dt><dd>{{ alert.resolution_note }}</dd>
 </dl>
 
+<h2>Notifications</h2>
+<div class="table-wrap">
+  <table>
+    <thead><tr><th>Channel</th><th>Status</th><th>Time (UTC)</th></tr></thead>
+    <tbody>
+      {% for notification in notification_logs %}
+        <tr>
+          <td>{{ notification.get_channel_display }}</td>
+          <td>{{ notification.get_status_display }}</td>
+          <td>{{ notification.created_at|timezone:"UTC"|date:"Y-m-d H:i:s" }}</td>
+        </tr>
+      {% empty %}
+        <tr><td class="empty" colspan="3">No notifications recorded.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
 {% if perms.events.change_alert %}
   <section>
     <h2>Update status</h2>

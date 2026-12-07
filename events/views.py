@@ -262,6 +262,7 @@ class AlertDetailView(RolePermissionMixin, DetailView):
                 "linked_events": self.object.events.order_by("-event_time", "-pk")[
                     :100
                 ],
+                "notification_logs": self.object.notification_logs.all(),
                 "status_form": AlertStatusForm(initial={"status": self.object.status}),
                 "assignment_form": AlertAssignmentForm(
                     initial={"assignee": self.object.assigned_to_id}

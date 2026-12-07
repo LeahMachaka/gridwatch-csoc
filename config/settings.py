@@ -8,6 +8,9 @@ env = environ.Env(
     DEBUG=(bool, False),
     EVENT_RETENTION_DAYS=(int, 30),
     SECURE_COOKIES=(bool, False),
+    NOTIFY_MIN_SEVERITY=(int, 3),
+    EMAIL_PORT=(int, 25),
+    EMAIL_USE_TLS=(bool, False),
 )
 environ.Env.read_env(BASE_DIR / ".env")
 
@@ -103,6 +106,21 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 RULES_DIR = BASE_DIR / "rules"
 REDIS_URL = env("REDIS_URL")
 EVENT_RETENTION_DAYS = env("EVENT_RETENTION_DAYS")
+NOTIFY_MIN_SEVERITY = env("NOTIFY_MIN_SEVERITY")
+NOTIFY_EMAIL_TO = env.list("NOTIFY_EMAIL_TO", default=[])
+WEBHOOK_URL = env("WEBHOOK_URL", default="")
+WEBHOOK_SECRET = env("WEBHOOK_SECRET", default="")
+SITE_URL = env("SITE_URL", default="http://localhost:8000")
+EMAIL_BACKEND = env(
+    "EMAIL_BACKEND",
+    default="django.core.mail.backends.console.EmailBackend",
+)
+EMAIL_HOST = env("EMAIL_HOST", default="localhost")
+EMAIL_PORT = env("EMAIL_PORT")
+EMAIL_HOST_USER = env("EMAIL_HOST_USER", default="")
+EMAIL_HOST_PASSWORD = env("EMAIL_HOST_PASSWORD", default="")
+EMAIL_USE_TLS = env("EMAIL_USE_TLS")
+DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="gridwatch@localhost")
 CELERY_BROKER_URL = REDIS_URL
 CELERY_TASK_SERIALIZER = "json"
 CELERY_ACCEPT_CONTENT = ["json"]

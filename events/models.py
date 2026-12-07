@@ -253,6 +253,29 @@ class CaseActivity(models.Model):
         raise RuntimeError("Case activities cannot be deleted.")
 
 
+class NotificationLog(models.Model):
+    class Channel(models.TextChoices):
+        EMAIL = "email", "Email"
+        WEBHOOK = "webhook", "Webhook"
+
+    class Status(models.TextChoices):
+        SENT = "sent", "Sent"
+        FAILED = "failed", "Failed"
+
+    alert = models.ForeignKey(
+        Alert,
+        on_delete=models.CASCADE,
+        related_name="notification_logs",
+    )
+    channel = models.CharField(max_length=16, choices=Channel.choices)
+    status = models.CharField(max_length=16, choices=Status.choices)
+    error = models.TextField(blank=True, max_length=500)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-pk"]
+
+
 class AuditLogQuerySet(QuerySet):
     def update(self, **kwargs):
         raise RuntimeError("Audit log entries cannot be updated.")
