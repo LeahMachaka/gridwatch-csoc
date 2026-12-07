@@ -54,6 +54,7 @@ def test_valid_sample_rule_loads_correctly(tmp_path):
     assert rule.threshold.distinct == "src_ip"
     assert rule.suppress_seconds == 600
     assert rule.match({"action": "login_failed", "outcome": "failure"})
+    assert rule.recommendations == ()
 
 
 def test_missing_id_is_rejected(tmp_path):
@@ -121,6 +122,47 @@ def test_missing_false_positives_is_rejected(tmp_path):
     rule = load_fixture_data()
     del rule["false_positives"]
     assert_invalid_rule(tmp_path, rule, "false_positives: is required")
+
+
+@pytest.mark.parametrize(
+    "recommendations",
+    [
+        [],
+        ["valid"] * 6,
+        [""],
+        ["x" * 250],
+        ["valid", 3],
+    ],
+)
+def test_invalid_recommendations_are_rejected(tmp_path, recommendations):
+    rule = load_fixture_data()
+    rule["recommendations"] = recommendations
+    assert_invalid_rule(tmp_path, rule, "recommendations")
+
+
+def test_recommendations_load_as_short_strings(tmp_path):
+    rule = load_fixture_data()
+    rule["recommendations"] = ["Review related events.", "Block the source."]
+    write_rule(tmp_path, rule)
+
+    loaded_rule = load_rules(tmp_path)[0]
+
+    assert loaded_rule.recommendations == (
+        "Review related events.",
+        "Block the source.",
+    )
+
+
+def test_builtin_rules_all_define_recommendations(settings):
+    rules = load_rules(settings.RULES_DIR)
+
+    assert len(rules) == 8
+    assert all(1 <= len(rule.recommendations) <= 5 for rule in rules)
+    assert all(
+        recommendation and len(recommendation) < 250
+        for rule in rules
+        for recommendation in rule.recommendations
+    )
 
 
 def test_match_rule_can_omit_attack_and_group_by(tmp_path):

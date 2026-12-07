@@ -18,3 +18,7 @@ tags:
   - account-management
   - persistence
 false_positives: An approved system administrator or package installation may create a local service or user account.
+recommendations:
+  - Confirm whether the account creation was authorised.
+  - Review the new account's groups, keys, and login history.
+  - Disable the account if it was not approved.

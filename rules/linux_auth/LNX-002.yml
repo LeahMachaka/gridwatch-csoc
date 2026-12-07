@@ -22,3 +22,8 @@ tags:
   - ssh
   - password-spraying
 false_positives: An administrator testing access to several accounts from one jump host can resemble password spraying.
+recommendations:
+  - Block or rate limit the source address.
+  - Review the targeted accounts for successful logins.
+  - Require key based SSH authentication where appropriate.
+  - Review logs for the same source on other systems.

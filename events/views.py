@@ -5,7 +5,8 @@ from datetime import timedelta
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
-from django.shortcuts import redirect
+from django.http import HttpResponse
+from django.shortcuts import get_object_or_404, redirect
 from django.utils import timezone
 from django.utils.dateparse import parse_date
 from django.views import View
@@ -13,7 +14,12 @@ from django.views.generic import DetailView, ListView
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from events.audit import ALERT_ASSIGNED, ALERT_STATUS_CHANGED, audit_log
+from events.audit import (
+    ALERT_ASSIGNED,
+    ALERT_STATUS_CHANGED,
+    REPORT_EXPORTED,
+    audit_log,
+)
 from events.authentication import SourceTokenAuthentication
 from events.cases import (
     add_note,
@@ -36,6 +42,7 @@ from events.ingest import enqueue_raw_events
 from events.mixins import RolePermissionMixin
 from events.models import Alert, AuditLog, Case, Event
 from events.permissions import IsIngestSource
+from events.reports import build_report_data, build_report_pdf
 from events.serializers import BatchSerializer
 from events.triage import assign_alert, change_alert_status
 
@@ -480,6 +487,20 @@ class CaseDetailView(RolePermissionMixin, DetailView):
             }
         )
         return context
+
+
+class CaseReportView(RolePermissionMixin, View):
+    required_permissions = ("events.export_report",)
+
+    def get(self, request, pk):
+        case = get_object_or_404(Case, pk=pk)
+        pdf = build_report_pdf(build_report_data(case))
+        audit_log(request, REPORT_EXPORTED, obj=case, format="pdf")
+        response = HttpResponse(pdf, content_type="application/pdf")
+        response["Content-Disposition"] = (
+            f'attachment; filename="GridWatch_incident_{case.pk}.pdf"'
+        )
+        return response
 
 
 class CaseNoteView(RolePermissionMixin, View):

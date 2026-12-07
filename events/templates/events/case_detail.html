@@ -6,6 +6,9 @@
 {% block content %}
 <p><a href="{% url 'case-list' %}">Back to cases</a></p>
 <h1>{{ case.title }}</h1>
+{% if perms.events.export_report %}
+  <p><a class="button" href="{% url 'case-report' case.pk %}">Export PDF report</a></p>
+{% endif %}
 <dl class="event-fields">
   <dt>Status</dt><dd>{{ case.get_status_display }}</dd>
   <dt>Severity</dt><dd>{{ case.get_severity_display }}</dd>
