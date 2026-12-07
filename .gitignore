@@ -10,6 +10,7 @@ pip-wheel-metadata/
 *.sqlite3
 staticfiles/
 media/
+captures/
 
 # Test and lint artifacts
 .pytest_cache/
