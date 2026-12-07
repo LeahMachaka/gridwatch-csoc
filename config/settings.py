@@ -7,6 +7,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 env = environ.Env(
     DEBUG=(bool, False),
     EVENT_RETENTION_DAYS=(int, 30),
+    SECURE_COOKIES=(bool, False),
 )
 environ.Env.read_env(BASE_DIR / ".env")
 
@@ -89,6 +90,12 @@ STATIC_ROOT = BASE_DIR / "staticfiles"
 LOGIN_URL = "login"
 LOGIN_REDIRECT_URL = "events:search"
 LOGOUT_REDIRECT_URL = "login"
+SESSION_COOKIE_AGE = 28800
+SESSION_COOKIE_HTTPONLY = True
+SESSION_COOKIE_SAMESITE = "Lax"
+SESSION_COOKIE_SECURE = env("SECURE_COOKIES")
+CSRF_COOKIE_SAMESITE = "Lax"
+CSRF_COOKIE_SECURE = env("SECURE_COOKIES")
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 

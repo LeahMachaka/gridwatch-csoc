@@ -2,6 +2,7 @@ from datetime import timedelta
 
 import pytest
 from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Group
 from django.urls import reverse
 from django.utils import timezone
 
@@ -23,6 +24,7 @@ def logged_in_client(client, db):
         username="analyst",
         password="test-password",
     )
+    user.groups.add(Group.objects.get(name="Analyst"))
     client.force_login(user)
     return client
 

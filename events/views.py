@@ -3,7 +3,6 @@ import json
 from datetime import timedelta
 
 from django.contrib import messages
-from django.contrib.auth.mixins import LoginRequiredMixin
 from django.utils import timezone
 from django.views.generic import DetailView, ListView
 from rest_framework.response import Response
@@ -11,12 +10,14 @@ from rest_framework.views import APIView
 
 from events.authentication import SourceTokenAuthentication
 from events.ingest import enqueue_raw_events
+from events.mixins import RolePermissionMixin
 from events.models import Event
 from events.permissions import IsIngestSource
 from events.serializers import BatchSerializer
 
 
-class EventSearchView(LoginRequiredMixin, ListView):
+class EventSearchView(RolePermissionMixin, ListView):
+    required_permissions = ("events.view_event",)
     model = Event
     template_name = "events/search.html"
     context_object_name = "events"
@@ -120,7 +121,8 @@ class EventSearchView(LoginRequiredMixin, ListView):
         return context
 
 
-class EventDetailView(LoginRequiredMixin, DetailView):
+class EventDetailView(RolePermissionMixin, DetailView):
+    required_permissions = ("events.view_event",)
     model = Event
     template_name = "events/detail.html"
     context_object_name = "event"
