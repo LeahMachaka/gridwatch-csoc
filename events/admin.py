@@ -42,6 +42,7 @@ class AlertAdmin(admin.ModelAdmin):
     search_fields = ("rule_id", "group_key")
     date_hierarchy = "created_at"
     raw_id_fields = ("events",)
+    readonly_fields = ("status", "assigned_to", "resolution_note", "closed_at")
 
 
 @admin.register(AuditLog)

@@ -3,7 +3,14 @@ from django.contrib.auth import views as auth_views
 from django.urls import include, path
 from django.views.generic.base import RedirectView
 
-from events.views import AuditLogView, IngestView
+from events.views import (
+    AlertAssignView,
+    AlertDetailView,
+    AlertListView,
+    AlertStatusView,
+    AuditLogView,
+    IngestView,
+)
 
 urlpatterns = [
     path("admin/", admin.site.urls),
@@ -11,6 +18,18 @@ urlpatterns = [
     path("audit/", AuditLogView.as_view(), name="audit"),
     path("accounts/login/", auth_views.LoginView.as_view(), name="login"),
     path("accounts/logout/", auth_views.LogoutView.as_view(), name="logout"),
+    path("alerts/", AlertListView.as_view(), name="alert-list"),
+    path("alerts/<int:pk>/", AlertDetailView.as_view(), name="alert-detail"),
+    path(
+        "alerts/<int:pk>/status/",
+        AlertStatusView.as_view(),
+        name="alert-status",
+    ),
+    path(
+        "alerts/<int:pk>/assign/",
+        AlertAssignView.as_view(),
+        name="alert-assign",
+    ),
     path("events/", include("events.urls")),
     path(
         "",

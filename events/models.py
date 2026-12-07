@@ -101,6 +101,15 @@ class Alert(models.Model):
     group_key = models.CharField(max_length=1024)
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.NEW)
     summary = models.TextField()
+    assigned_to = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="assigned_alerts",
+    )
+    resolution_note = models.TextField(blank=True)
+    closed_at = models.DateTimeField(null=True, blank=True)
     first_event_time = models.DateTimeField()
     last_event_time = models.DateTimeField()
     event_count = models.PositiveIntegerField()

@@ -131,6 +131,25 @@ th {
   color: #8a5a00;
 }
 
+.severity-badge {
+  display: inline-block;
+  padding: 0.15rem 0.45rem;
+  border-radius: 0.25rem;
+  background: #edf2f6;
+  font-weight: 600;
+}
+
+.severity-badge.severity-high,
+.severity-badge.severity-critical {
+  color: #a52a2a;
+  background: #fbeaea;
+}
+
+.severity-badge.severity-medium {
+  color: #8a5a00;
+  background: #fff3d6;
+}
+
 .empty {
   padding: 1.5rem;
   text-align: center;

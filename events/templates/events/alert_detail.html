@@ -1,0 +1,64 @@
+{% extends "events/base.html" %}
+{% load tz %}
+
+{% block title %}Alert {{ alert.rule_id }} | Gridwatch{% endblock %}
+
+{% block content %}
+<p><a href="{% url 'alert-list' %}">Back to alerts</a></p>
+<h1>{{ alert.rule_title }}</h1>
+<dl class="event-fields">
+  <dt>Severity</dt><dd>{{ alert.get_severity_display }}</dd>
+  <dt>Rule ID</dt><dd>{{ alert.rule_id }}</dd>
+  {% if attack_url %}
+    <dt>ATT&amp;CK technique</dt><dd><a href="{{ attack_url }}">{{ alert.attack_technique }}</a></dd>
+  {% endif %}
+  <dt>Status</dt><dd>{{ alert.get_status_display }}</dd>
+  <dt>Summary</dt><dd>{{ alert.summary }}</dd>
+  <dt>Group key</dt><dd>{{ alert.group_key }}</dd>
+  <dt>First event (UTC)</dt><dd>{{ alert.first_event_time|timezone:"UTC"|date:"Y-m-d H:i:s" }}</dd>
+  <dt>Last event (UTC)</dt><dd>{{ alert.last_event_time|timezone:"UTC"|date:"Y-m-d H:i:s" }}</dd>
+  <dt>Event count</dt><dd>{{ alert.event_count }}</dd>
+  <dt>Assignee</dt><dd>{{ alert.assigned_to.get_username|default:"Unassigned" }}</dd>
+  <dt>Resolution note</dt><dd>{{ alert.resolution_note }}</dd>
+</dl>
+
+{% if perms.events.change_alert %}
+  <section>
+    <h2>Update status</h2>
+    <form method="post" action="{% url 'alert-status' alert.pk %}">
+      {% csrf_token %}
+      {{ status_form.as_p }}
+      <button type="submit">Update status</button>
+    </form>
+    <h2>Assign alert</h2>
+    <form method="post" action="{% url 'alert-assign' alert.pk %}">
+      {% csrf_token %}
+      {{ assignment_form.as_p }}
+      <button type="submit">Save assignment</button>
+    </form>
+  </section>
+{% endif %}
+
+<h2>Linked events</h2>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>Time (UTC)</th><th>Host</th><th>Action</th><th>Outcome</th><th>Raw</th><th>Event</th></tr>
+    </thead>
+    <tbody>
+      {% for event in linked_events %}
+        <tr>
+          <td>{{ event.event_time|timezone:"UTC"|date:"Y-m-d H:i:s" }}</td>
+          <td>{{ event.host_or_device }}</td>
+          <td>{{ event.action }}</td>
+          <td>{{ event.get_outcome_display }}</td>
+          <td>{{ event.raw|truncatechars:160 }}</td>
+          <td><a href="{% url 'events:detail' event.pk %}">View event {{ event.pk }}</a></td>
+        </tr>
+      {% empty %}
+        <tr><td class="empty" colspan="6">No linked events.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}
