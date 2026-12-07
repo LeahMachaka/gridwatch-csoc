@@ -1,12 +1,14 @@
 import ipaddress
 import json
-from datetime import timedelta
+from datetime import datetime, time, timedelta
 
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
+from django.db.models import Count, Q
+from django.db.models.functions import TruncDate
 from django.http import HttpResponse
-from django.shortcuts import get_object_or_404, redirect
+from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.utils.dateparse import parse_date
 from django.views import View
@@ -29,6 +31,7 @@ from events.cases import (
     create_case_from_alert,
     link_alert,
 )
+from events.dashboard_charts import render_bar_chart
 from events.forms import (
     AlertAssignmentForm,
     AlertStatusForm,
@@ -40,7 +43,7 @@ from events.forms import (
 )
 from events.ingest import enqueue_raw_events
 from events.mixins import RolePermissionMixin
-from events.models import Alert, AuditLog, Case, Event
+from events.models import Alert, AuditLog, Case, Event, Source
 from events.permissions import IsIngestSource
 from events.reports import build_report_data, build_report_pdf
 from events.serializers import BatchSerializer
@@ -173,6 +176,146 @@ class EventDetailView(RolePermissionMixin, DetailView):
             for field in self.object._meta.fields
         ]
         return context
+
+
+class DashboardView(RolePermissionMixin, View):
+    required_permissions = ("events.view_alert",)
+    template_name = "events/dashboard.html"
+
+    def get(self, request):
+        now = timezone.now()
+        today = timezone.localdate(now)
+        first_day = today - timedelta(days=6)
+        next_day = today + timedelta(days=1)
+        day_start = timezone.make_aware(datetime.combine(first_day, time.min))
+        day_end = timezone.make_aware(datetime.combine(next_day, time.min))
+        last_24_hours = now - timedelta(hours=24)
+        open_statuses = [Alert.Status.NEW, Alert.Status.INVESTIGATING]
+
+        alert_summary = Alert.objects.aggregate(
+            open_alerts=Count("pk", filter=Q(status__in=open_statuses)),
+            critical_high_open=Count(
+                "pk",
+                filter=Q(
+                    status__in=open_statuses,
+                    severity__in=[
+                        Alert.Severity.HIGH,
+                        Alert.Severity.CRITICAL,
+                    ],
+                ),
+            ),
+            created_last_24_hours=Count(
+                "pk",
+                filter=Q(created_at__gte=last_24_hours),
+            ),
+        )
+        summary = {
+            **alert_summary,
+            "open_cases": Case.objects.filter(
+                status__in=["open", "in_progress"]
+            ).count(),
+            "events_last_24_hours": Event.objects.filter(
+                ingest_time__gte=last_24_hours
+            ).count(),
+        }
+
+        daily_counts = {
+            row["day"]: row["count"]
+            for row in Alert.objects.filter(
+                created_at__gte=day_start,
+                created_at__lt=day_end,
+            )
+            .annotate(day=TruncDate("created_at"))
+            .values("day")
+            .annotate(count=Count("pk"))
+            .order_by("day")
+        }
+        daily_alerts = [
+            {
+                "date": first_day + timedelta(days=offset),
+                "label": (first_day + timedelta(days=offset)).strftime("%b %d"),
+                "count": daily_counts.get(first_day + timedelta(days=offset), 0),
+            }
+            for offset in range(7)
+        ]
+
+        severity_counts = {
+            row["severity"]: row["count"]
+            for row in Alert.objects.filter(status__in=open_statuses)
+            .values("severity")
+            .annotate(count=Count("pk"))
+        }
+        open_alerts_by_severity = [
+            {
+                "label": label,
+                "value": severity_counts.get(value, 0),
+            }
+            for value, label in Alert.Severity.choices
+        ]
+        top_rules = list(
+            Alert.objects.filter(created_at__gte=day_start)
+            .values("rule_id")
+            .annotate(alert_count=Count("pk"))
+            .order_by("-alert_count", "rule_id")[:5]
+        )
+        top_failed_sources = list(
+            Event.objects.filter(
+                ingest_time__gte=last_24_hours,
+                outcome=Event.Outcome.FAILURE,
+                src_ip__isnull=False,
+            )
+            .values("src_ip")
+            .annotate(event_count=Count("pk"))
+            .order_by("-event_count", "src_ip")[:5]
+        )
+        recent_alerts = Alert.objects.only(
+            "id",
+            "severity",
+            "rule_id",
+            "rule_title",
+            "group_key",
+            "status",
+            "last_event_time",
+            "created_at",
+        ).order_by("-created_at", "-pk")[:10]
+
+        stale_before = now - timedelta(minutes=15)
+        sources = list(
+            Source.objects.only(
+                "id",
+                "name",
+                "source_type",
+                "is_active",
+                "last_seen",
+            ).order_by("name")
+        )
+        for source in sources:
+            source.is_stale = (
+                source.last_seen is None or source.last_seen < stale_before
+            )
+
+        context = {
+            "summary": summary,
+            "daily_alerts": daily_alerts,
+            "daily_chart_svg": render_bar_chart(
+                [
+                    {"label": item["label"], "value": item["count"]}
+                    for item in daily_alerts
+                ],
+                label="Alerts per day for the last seven days",
+            ),
+            "open_alerts_by_severity": open_alerts_by_severity,
+            "severity_chart_svg": render_bar_chart(
+                open_alerts_by_severity,
+                horizontal=True,
+                label="Open alerts by severity",
+            ),
+            "top_rules": top_rules,
+            "top_failed_sources": top_failed_sources,
+            "recent_alerts": recent_alerts,
+            "sources": sources,
+        }
+        return render(request, self.template_name, context)
 
 
 class AlertListView(RolePermissionMixin, ListView):

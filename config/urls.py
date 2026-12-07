@@ -17,6 +17,7 @@ from events.views import (
     CaseNoteView,
     CaseReportView,
     CaseStatusView,
+    DashboardView,
     IngestView,
 )
 
@@ -26,6 +27,7 @@ urlpatterns = [
     path("audit/", AuditLogView.as_view(), name="audit"),
     path("accounts/login/", auth_views.LoginView.as_view(), name="login"),
     path("accounts/logout/", auth_views.LogoutView.as_view(), name="logout"),
+    path("dashboard/", DashboardView.as_view(), name="dashboard"),
     path("alerts/", AlertListView.as_view(), name="alert-list"),
     path("alerts/<int:pk>/", AlertDetailView.as_view(), name="alert-detail"),
     path(
@@ -57,7 +59,7 @@ urlpatterns = [
     path("events/", include("events.urls")),
     path(
         "",
-        RedirectView.as_view(pattern_name="events:search", permanent=False),
+        RedirectView.as_view(pattern_name="dashboard", permanent=False),
         name="home",
     ),
     path("", include("core.urls")),

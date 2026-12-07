@@ -3,6 +3,8 @@
   font-family: system-ui, sans-serif;
   color: #202a35;
   background: #f5f7fa;
+  --chart-primary: #145da0;
+  --chart-track: #dce2e8;
 }
 
 * {
@@ -153,6 +155,66 @@ th {
 .empty {
   padding: 1.5rem;
   text-align: center;
+}
+
+.dashboard-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: 1rem;
+  margin: 1.25rem 0;
+}
+
+.dashboard-card,
+.dashboard-panel {
+  padding: 1rem;
+  background: #fff;
+  border: 1px solid #dce2e8;
+  border-radius: 0.4rem;
+}
+
+.dashboard-card h2,
+.dashboard-panel h2 {
+  margin-top: 0;
+  font-size: 1rem;
+}
+
+.dashboard-card p {
+  margin: 0.5rem 0 0;
+  font-size: 1.75rem;
+  font-weight: 700;
+}
+
+.dashboard-panel {
+  margin: 1rem 0;
+}
+
+.dashboard-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 28rem), 1fr));
+  gap: 1rem;
+}
+
+.dashboard-chart {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.chart-label,
+.chart-value {
+  fill: currentColor;
+  font-family: inherit;
+  font-size: 11px;
+}
+
+.chart-value {
+  font-weight: 600;
+}
+
+.stale-label {
+  color: #a52a2a;
+  font-weight: 700;
 }
 
 .pagination {
