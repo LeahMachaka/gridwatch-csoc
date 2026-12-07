@@ -4,6 +4,7 @@ from datetime import timedelta
 
 from django.contrib import messages
 from django.utils import timezone
+from django.utils.dateparse import parse_date
 from django.views.generic import DetailView, ListView
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -11,7 +12,7 @@ from rest_framework.views import APIView
 from events.authentication import SourceTokenAuthentication
 from events.ingest import enqueue_raw_events
 from events.mixins import RolePermissionMixin
-from events.models import Event
+from events.models import AuditLog, Event
 from events.permissions import IsIngestSource
 from events.serializers import BatchSerializer
 
@@ -141,6 +142,48 @@ class EventDetailView(RolePermissionMixin, DetailView):
             }
             for field in self.object._meta.fields
         ]
+        return context
+
+
+class AuditLogView(RolePermissionMixin, ListView):
+    required_permissions = ("events.view_auditlog",)
+    model = AuditLog
+    template_name = "events/audit.html"
+    context_object_name = "audit_entries"
+    paginate_by = 50
+
+    def get_queryset(self):
+        queryset = AuditLog.objects.select_related("actor").order_by("-timestamp")
+        self.filters = {
+            key: self.request.GET.get(key, "").strip()
+            for key in ("actor", "action", "date_from", "date_to")
+        }
+        if self.filters["actor"]:
+            queryset = queryset.filter(
+                actor_username__icontains=self.filters["actor"]
+            )
+        if self.filters["action"]:
+            queryset = queryset.filter(action__icontains=self.filters["action"])
+        if self.filters["date_from"]:
+            start_date = parse_date(self.filters["date_from"])
+            if start_date is not None:
+                queryset = queryset.filter(timestamp__date__gte=start_date)
+        if self.filters["date_to"]:
+            end_date = parse_date(self.filters["date_to"])
+            if end_date is not None:
+                queryset = queryset.filter(timestamp__date__lte=end_date)
+        return queryset
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        for entry in context["audit_entries"]:
+            entry.detail_text = json.dumps(
+                entry.detail,
+                indent=2,
+                sort_keys=True,
+                ensure_ascii=True,
+            )
+        context["filters"] = self.filters
         return context
 
 

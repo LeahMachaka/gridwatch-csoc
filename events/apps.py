@@ -37,6 +37,8 @@ class EventsConfig(AppConfig):
     name = "events"
 
     def ready(self):
+        from events import audit_signals  # noqa: F401
+
         post_migrate.connect(
             sync_role_groups,
             sender=self,

@@ -5,6 +5,8 @@ from django.contrib.auth.models import Group
 from django.core.exceptions import ValidationError
 from django.core.management.base import BaseCommand, CommandError
 
+from events.audit import USER_CREATED, audit_log
+
 ROLE_GROUPS = {
     "viewer": "Viewer",
     "analyst": "Analyst",
@@ -49,4 +51,5 @@ class Command(BaseCommand):
         user.save()
         group = Group.objects.get(name=ROLE_GROUPS[role])
         user.groups.add(group)
+        audit_log(None, USER_CREATED, obj=user)
         self.stdout.write(self.style.SUCCESS("User created."))

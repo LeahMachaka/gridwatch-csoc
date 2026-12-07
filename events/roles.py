@@ -12,6 +12,7 @@ ROLE_PERMISSIONS = {
         "events.view_event",
         "events.view_alert",
         "events.change_alert",
+        "events.view_auditlog",
     ],
 }
 

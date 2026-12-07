@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from events.models import Alert, Event, Source
+from events.models import Alert, AuditLog, Event, Source
 
 
 @admin.register(Source)
@@ -42,3 +42,30 @@ class AlertAdmin(admin.ModelAdmin):
     search_fields = ("rule_id", "group_key")
     date_hierarchy = "created_at"
     raw_id_fields = ("events",)
+
+
+@admin.register(AuditLog)
+class AuditLogAdmin(admin.ModelAdmin):
+    list_display = (
+        "timestamp",
+        "actor_username",
+        "action",
+        "object_type",
+        "object_id",
+        "ip_address",
+    )
+    list_filter = ("action",)
+    search_fields = ("actor_username", "object_type", "object_id")
+    date_hierarchy = "timestamp"
+
+    def get_readonly_fields(self, request, obj=None):
+        return tuple(field.name for field in self.model._meta.fields)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False

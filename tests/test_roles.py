@@ -25,6 +25,7 @@ def test_role_groups_exist_with_expected_permissions():
             "events.view_event",
             "events.view_alert",
             "events.change_alert",
+            "events.view_auditlog",
         },
     }
     assert {
