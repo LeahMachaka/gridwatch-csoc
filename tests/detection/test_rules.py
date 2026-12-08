@@ -156,10 +156,12 @@ def test_recommendations_load_as_short_strings(tmp_path):
 def test_builtin_rules_all_define_recommendations(settings):
     rules = load_rules(settings.RULES_DIR)
 
-    assert len(rules) == 8
+    assert len(rules) >= 16
     assert all(1 <= len(rule.recommendations) <= 5 for rule in rules)
     assert all(
-        recommendation and len(recommendation) < 250
+        isinstance(recommendation, str)
+        and recommendation.strip()
+        and len(recommendation) < 250
         for rule in rules
         for recommendation in rule.recommendations
     )

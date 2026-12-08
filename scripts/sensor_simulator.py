@@ -117,7 +117,7 @@ def _build_schedule(scenario, interval, duration):
             if offset < duration:
                 schedule.setdefault(offset, []).append("tamper")
     elif scenario == "replay" and 20 < duration:
-        schedule.setdefault(20, []).append("replay")
+        schedule.setdefault(max(heartbeat_offsets), []).append("replay")
     elif scenario == "gap":
         for offset in (20, 30, 40):
             if offset < duration:

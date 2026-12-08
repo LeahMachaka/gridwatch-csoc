@@ -91,7 +91,7 @@ The dashboard is the landing page after login. Its summary cards show open alert
 
 ## Demo
 
-Run `python manage.py seed_demo` to create synthetic Linux and web sources and feed generated activity through the normal event processing and detection paths. The command accepts `--days` to set the history span and `--reset` to remove demo data after confirmation. Use `--yes` with `--reset` to skip that confirmation. Demo activity uses documentation-only address ranges, carries a demo marker, and does not send notifications.
+Run `python manage.py seed_demo` to create synthetic Linux and web sources and feed generated activity through the normal event processing and detection paths. Add `--with-sensors` to include three demo sensor devices and physical and cross-domain scenarios. The sensor scenarios cover heartbeats, tilt and tamper events, a replay and sequence gap, and a silent device. The command accepts `--days` to set the Linux and web history span and `--reset` to remove demo data after confirmation. Use `--yes` with `--reset` to skip that confirmation. Demo activity uses documentation-only address ranges, carries a demo marker, and does not send notifications. Repeated runs skip already-seeded activity; use `--reset` to regenerate it.
 
 Screenshots are intended to live under `docs/img/`, and the sample report is intended to be `docs/sample_incident_report.pdf`. These assets are not present in this checkout and are pending.
 

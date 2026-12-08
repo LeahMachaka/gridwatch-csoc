@@ -10,9 +10,9 @@ import yaml
 from django.conf import settings
 from django.core.management import call_command
 
-from events.device_health import check_devices
 from events.detection.engine import get_engine, reset_engine
 from events.detection.state import MemoryWindowStore
+from events.device_health import check_devices
 from events.models import Alert, Device, Source, SourceType
 from events.sensors import process_sensor_message, validate_sensor_payload
 from events.tasks import process_raw_events

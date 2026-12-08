@@ -57,8 +57,8 @@ from events.models import (
 )
 from events.permissions import IsIngestSource
 from events.reports import build_report_data, build_report_pdf
-from events.serializers import BatchSerializer
 from events.sensors import process_sensor_message, validate_sensor_payload
+from events.serializers import BatchSerializer
 from events.triage import assign_alert, change_alert_status
 
 
