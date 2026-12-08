@@ -15,6 +15,7 @@ env = environ.Env(
     DEVICE_MISSED_HEARTBEATS=(int, 3),
     SENSOR_MAX_BODY_BYTES=(int, 4096),
     STRUCTURED_MAX_EVENT_BYTES=(int, 16384),
+    ATTACK_VERSION=(str, "18"),
 )
 environ.Env.read_env(BASE_DIR / ".env")
 
@@ -126,6 +127,7 @@ WINDOWS_ALLOWED_EVENTS = env.list(
     ],
 )
 STRUCTURED_MAX_EVENT_BYTES = env("STRUCTURED_MAX_EVENT_BYTES")
+ATTACK_VERSION = env("ATTACK_VERSION")
 NOTIFY_MIN_SEVERITY = env("NOTIFY_MIN_SEVERITY")
 NOTIFY_EMAIL_TO = env.list("NOTIFY_EMAIL_TO", default=[])
 WEBHOOK_URL = env("WEBHOOK_URL", default="")

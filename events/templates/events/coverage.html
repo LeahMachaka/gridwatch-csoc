@@ -1,0 +1,78 @@
+{% extends "events/base.html" %}
+{% load tz %}
+
+{% block title %}ATT&CK coverage | Gridwatch{% endblock %}
+
+{% block content %}
+<h1>ATT&CK coverage</h1>
+<p class="coverage-summary">
+  {{ totals.techniques }} techniques across {{ totals.tactics }} tactics,
+  {{ totals.mapped_rules }} mapped rules, and {{ totals.custom_rules }} custom
+  detections.
+</p>
+<p class="coverage-note">
+  Coverage means a rule exists and has a tested scenario. It does not mean the technique is fully detected.
+</p>
+<p><a href="{% url 'coverage-navigator' %}">Download ATT&CK Navigator layer</a></p>
+
+<div class="coverage-scroll">
+  <div class="coverage-grid">
+    {% for tactic in tactics %}
+      <section class="coverage-tactic coverage-intensity-{{ tactic.intensity }}{% if not tactic.techniques %} coverage-empty{% endif %}">
+        <h2>{{ tactic.name }}</h2>
+        {% if tactic.techniques %}
+          {% for technique in tactic.techniques %}
+            <article class="coverage-technique">
+              <h3>
+                <a href="{{ technique.url }}" target="_blank" rel="noopener noreferrer">
+                  {{ technique.id }}: {{ technique.name }}
+                </a>
+              </h3>
+              <div class="coverage-badges" aria-label="Mapped rules">
+                {% for rule in technique.rules %}
+                  <span class="coverage-rule-badge" title="{{ rule.title }}">
+                    {{ rule.id }}
+                  </span>
+                {% endfor %}
+              </div>
+              <p>{{ technique.alert_count }} alerts in the last 30 days</p>
+              <p>
+                Last alert:
+                {% if technique.last_alert_at %}
+                  {{ technique.last_alert_at|timezone:"UTC"|date:"Y-m-d H:i:s" }} UTC
+                {% else %}
+                  Never
+                {% endif %}
+              </p>
+            </article>
+          {% endfor %}
+        {% else %}
+          <p class="coverage-no-rules">no rules</p>
+        {% endif %}
+      </section>
+    {% endfor %}
+  </div>
+</div>
+
+<section class="dashboard-panel coverage-custom">
+  <h2>Custom detections (not mapped to ATT&CK)</h2>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>Rule</th><th>Severity</th><th>Replay scenarios</th></tr>
+      </thead>
+      <tbody>
+        {% for rule in custom_rules %}
+          <tr>
+            <td><span class="coverage-rule-badge">{{ rule.id }}</span> {{ rule.title }}</td>
+            <td>{{ rule.severity|title }}</td>
+            <td>{{ rule.scenario_count }}</td>
+          </tr>
+        {% empty %}
+          <tr><td class="empty" colspan="3">No custom detections.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

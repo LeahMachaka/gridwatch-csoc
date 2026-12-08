@@ -34,6 +34,7 @@ from events.cases import (
     create_case_from_alert,
     link_alert,
 )
+from events.coverage import build_coverage, build_navigator_layer
 from events.dashboard_charts import render_bar_chart, render_sparkline
 from events.forms import (
     AlertAssignmentForm,
@@ -189,6 +190,31 @@ class EventDetailView(RolePermissionMixin, DetailView):
             for field in self.object._meta.fields
         ]
         return context
+
+
+class CoverageView(RolePermissionMixin, View):
+    required_permissions = ("events.view_alert",)
+
+    def get(self, request):
+        return render(
+            request,
+            "events/coverage.html",
+            build_coverage(),
+        )
+
+
+class CoverageNavigatorView(RolePermissionMixin, View):
+    required_permissions = ("events.view_alert",)
+
+    def get(self, request):
+        response = HttpResponse(
+            json.dumps(build_navigator_layer()),
+            content_type="application/json",
+        )
+        response["Content-Disposition"] = (
+            'attachment; filename="gridwatch_layer.json"'
+        )
+        return response
 
 
 def _device_open_alerts(device):

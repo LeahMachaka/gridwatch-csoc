@@ -188,6 +188,111 @@ th {
   margin: 1rem 0;
 }
 
+.coverage-summary {
+  font-weight: 600;
+}
+
+.coverage-note {
+  padding: 0.75rem 1rem;
+  background: #fff;
+  border-left: 4px solid #145da0;
+}
+
+.coverage-scroll {
+  overflow-x: auto;
+  margin: 1rem 0;
+}
+
+.coverage-grid {
+  display: grid;
+  grid-template-columns: repeat(14, minmax(13rem, 1fr));
+  gap: 0.75rem;
+  min-width: max-content;
+}
+
+.coverage-tactic {
+  min-height: 10rem;
+  padding: 0.75rem;
+  border: 1px solid #dce2e8;
+  border-top: 4px solid #145da0;
+  border-radius: 0.4rem;
+  background: #fff;
+}
+
+.coverage-tactic h2 {
+  margin: 0 0 0.75rem;
+  font-size: 0.95rem;
+}
+
+.coverage-tactic.coverage-empty {
+  border-color: #d7dce1;
+  border-top-color: #aeb7c0;
+  background: #e9edf1;
+  color: #64707b;
+}
+
+.coverage-intensity-1 {
+  border-top-color: #9ab6cf;
+}
+
+.coverage-intensity-2 {
+  border-top-color: #6d9fc8;
+}
+
+.coverage-intensity-3 {
+  border-top-color: #397eae;
+}
+
+.coverage-intensity-4,
+.coverage-intensity-5 {
+  border-top-color: #145da0;
+}
+
+.coverage-technique {
+  margin: 0.65rem 0;
+  padding: 0.65rem;
+  border: 1px solid #dce2e8;
+  border-radius: 0.35rem;
+  background: #fff;
+  color: #202a35;
+}
+
+.coverage-technique h3 {
+  margin: 0 0 0.5rem;
+  font-size: 0.85rem;
+}
+
+.coverage-technique p {
+  margin: 0.4rem 0 0;
+  font-size: 0.75rem;
+}
+
+.coverage-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+
+.coverage-rule-badge {
+  display: inline-block;
+  padding: 0.1rem 0.35rem;
+  border-radius: 0.2rem;
+  background: #edf2f6;
+  color: #34495e;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.coverage-no-rules {
+  margin: 0;
+  font-size: 0.85rem;
+  font-style: italic;
+}
+
+.coverage-custom {
+  margin-top: 1.5rem;
+}
+
 .dashboard-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 28rem), 1fr));
