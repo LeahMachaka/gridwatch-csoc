@@ -19,3 +19,7 @@ tags:
   - web
   - path-traversal
 false_positives: A legitimate URL that intentionally addresses parent-relative resources may contain traversal syntax and should be reviewed in its application context.
+recommendations:
+  - Patch the vulnerable endpoint and constrain file access.
+  - Review the requested paths and any resulting file access.
+  - Block or rate limit the source address if unauthorised.

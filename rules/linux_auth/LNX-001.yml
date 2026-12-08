@@ -23,3 +23,8 @@ tags:
   - ssh
   - brute-force
 false_positives: A user repeatedly mistyping a password while connecting from one workstation may produce several failures for the same account.
+recommendations:
+  - Block or rate limit the source address.
+  - Reset and review the targeted account.
+  - Require key based SSH authentication.
+  - Review logs for the same source on other systems.

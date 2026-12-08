@@ -21,3 +21,7 @@ tags:
   - web
   - scanning
 false_positives: A broken client or a user following many stale links can generate repeated not-found responses from the same address.
+recommendations:
+  - Block or rate limit the source address if the scan is unauthorised.
+  - Review requests from the same source for sensitive endpoints.
+  - Confirm that exposed applications are patched.

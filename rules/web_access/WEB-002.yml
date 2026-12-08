@@ -19,3 +19,8 @@ tags:
   - web
   - sql-injection
 false_positives: Security testing or a legitimate application query that deliberately includes SQL keywords and encoded operators in its URL can match this pattern.
+recommendations:
+  - Review the targeted endpoint and request context.
+  - Patch the vulnerable endpoint and validate input handling.
+  - Block or rate limit the source address if unauthorised.
+  - Review logs for related requests from the same source.

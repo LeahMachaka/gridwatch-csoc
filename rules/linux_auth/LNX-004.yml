@@ -21,3 +21,7 @@ tags:
   - sudo
   - privilege-escalation
 false_positives: A user who repeatedly enters an incorrect password while running an authorized administrative command can trigger this rule.
+recommendations:
+  - Confirm the sudo attempts with the account owner.
+  - Review privileged commands from the same account.
+  - Reset credentials if the activity was not authorised.

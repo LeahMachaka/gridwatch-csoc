@@ -27,3 +27,8 @@ tags:
   - ssh
   - account-compromise
 false_positives: A legitimate user who recovers access after several mistyped passwords may successfully log in from the same address.
+recommendations:
+  - Confirm the successful login with the account owner.
+  - Reset credentials if the login was not authorised.
+  - Review activity from the same source on other systems.
+  - Require key based SSH authentication.

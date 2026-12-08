@@ -11,6 +11,16 @@
   <header class="site-header">
     <a class="brand" href="{% url 'events:search' %}">Gridwatch Events</a>
     {% if user.is_authenticated %}
+      {% if perms.events.view_alert %}
+        <a href="{% url 'dashboard' %}">Dashboard</a>
+        <a href="{% url 'alert-list' %}">Alerts{% if navigation_new_alert_count %} ({{ navigation_new_alert_count }}){% endif %}</a>
+      {% endif %}
+      {% if perms.events.view_case %}
+        <a href="{% url 'case-list' %}">Cases</a>
+      {% endif %}
+      {% if perms.events.view_auditlog %}
+        <a href="{% url 'audit' %}">Audit log</a>
+      {% endif %}
       <form method="post" action="{% url 'logout' %}">
         {% csrf_token %}
         <button class="link-button" type="submit">Log out</button>

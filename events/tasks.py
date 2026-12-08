@@ -76,7 +76,10 @@ def process_raw_events(source_id: int, records: list[dict]) -> None:
                 dst_ip=values.get("dst_ip"),
                 severity=values.get("severity", 0),
                 raw=raw,
-                extra=values.get("extra", {}),
+                extra={
+                    **values.get("extra", {}),
+                    **record.get("extra", {}),
+                },
             )
         )
 

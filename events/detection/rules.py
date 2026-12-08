@@ -31,6 +31,7 @@ _RULE_KEYS = {
     "suppress",
     "tags",
     "false_positives",
+    "recommendations",
 }
 
 
@@ -77,6 +78,7 @@ class DetectionRule:
     suppress_seconds: int
     tags: tuple[str, ...]
     false_positives: str
+    recommendations: tuple[str, ...]
 
 
 def _error(location: str, message: str) -> RuleValidationError:
@@ -293,6 +295,18 @@ def _validate_rule(data: Any) -> DetectionRule:
     ):
         raise _error("tags", "must be a list of non-empty strings.")
     false_positives = _text(data["false_positives"], "false_positives")
+    recommendations = data.get("recommendations", [])
+    if "recommendations" in data:
+        if not isinstance(recommendations, list) or not 1 <= len(recommendations) <= 5:
+            raise _error("recommendations", "must be a list of 1 to 5 short strings.")
+        if any(
+            not isinstance(item, str) or not item.strip() or len(item) >= 250
+            for item in recommendations
+        ):
+            raise _error(
+                "recommendations",
+                "must contain non-empty strings under 250 characters.",
+            )
 
     return DetectionRule(
         id=rule_id,
@@ -311,6 +325,7 @@ def _validate_rule(data: Any) -> DetectionRule:
         suppress_seconds=suppress_seconds,
         tags=tuple(tags),
         false_positives=false_positives,
+        recommendations=tuple(recommendations),
     )
 
 

@@ -2,6 +2,7 @@ from datetime import timedelta
 
 import pytest
 from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Group
 from django.urls import reverse
 from django.utils import timezone
 
@@ -23,6 +24,7 @@ def logged_in_client(client, db):
         username="analyst",
         password="test-password",
     )
+    user.groups.add(Group.objects.get(name="Analyst"))
     client.force_login(user)
     return client
 
@@ -55,11 +57,11 @@ def test_anonymous_user_is_redirected_to_login(client):
     assert response.url.startswith(reverse("login"))
 
 
-def test_root_redirects_to_event_search(client):
+def test_root_redirects_to_dashboard(client):
     response = client.get("/")
 
     assert response.status_code == 302
-    assert response.url == reverse("events:search")
+    assert response.url == reverse("dashboard")
 
 
 @pytest.mark.django_db

@@ -10,7 +10,7 @@ The project scope and exclusions are documented in [docs/scope.md](docs/scope.md
 
 ## Planned architecture
 
-Log and sensor sources will send events to collection components, where events will be normalised before detection and correlation rules evaluate them. Matching events will produce alerts for investigation through cases, timelines, notes, and incident reports. A diagram will be added later.
+Log sources send events to collection components, where events are normalised before detection and correlation rules evaluate them. Matching events produce alerts for investigation through triage, cases, timelines, notes, and incident reports.
 
 ## Tech stack
 
@@ -48,7 +48,7 @@ For a VM-based Linux and Nginx log forwarding setup, see the [lab guide](docs/la
 
 ## Project status
 
-Phase 0, 1 and 2 complete.
+Phase 0 to 3 complete.
 
 ## What works today
 
@@ -59,15 +59,27 @@ Phase 0, 1 and 2 complete.
 - Configurable event retention with a management command and scheduled purge.
 - A detection engine with eight YAML rules for Linux authentication and web access events.
 - A replay harness with synthetic, recorded, and benign log scenarios.
+- Role-based access for viewers, analysts, and admins.
+- Alert triage with assignment, status transitions, and resolution notes.
+- Case management with linked alerts, append-only notes, activity logs, and evidence timelines.
+- An application-level append-only audit log for authentication and investigation actions.
+- Email and signed webhook alert notifications.
+- PDF incident report exports with evidence and rule recommendations.
+- A dashboard with alert, case, event, and source summaries.
 - An attack results table in [docs/results.md](docs/results.md).
 - Detection rule formats, validation, replay workflows, and limitations in [docs/detection.md](docs/detection.md).
+- Role permissions and investigation workflows in [docs/workflow.md](docs/workflow.md).
+
+## Screenshots and sample report
+
+Screenshot assets under `docs/img/` and the sample report at `docs/sample_incident_report.pdf` are pending and are not included in this checkout.
 
 ## Limitations
 
-This is an early-stage portfolio project, not a production-ready SIEM. Only Linux authentication and web access parsers are implemented; support for other source types and broader detection and investigation capabilities remains planned. The health endpoint checks database and Redis connectivity only.
+This is an early-stage project, not a production-ready SIEM. Only Linux authentication and web access parsers are implemented; support for other source types remains planned. The health endpoint checks database and Redis connectivity only. See [docs/workflow.md](docs/workflow.md#limitations) for workflow and security limitations.
 
 - Redis is not durable, so queued events can be lost if Redis crashes.
-- The ingest API uses plain HTTP in the lab. TLS is planned.
+- The ingest API uses plain HTTP in the lab.
 - Free-text search uses substring matching and will not scale to very large volumes.
 - Fluent Bit uses the shipper's default buffering.
 - Detection engine limitations are documented in [docs/detection.md](docs/detection.md#limitations).

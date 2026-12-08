@@ -109,4 +109,9 @@ def persist_detection(detection: Detection) -> Alert:
             event_count=detection.event_count,
         )
         _link_evidence(alert, detection, limit=100)
+        if not event.extra.get("demo"):
+            alert_id = alert.pk
+            from events.notifications import notify_alert
+
+            transaction.on_commit(lambda: notify_alert.delay(alert_id))
         return alert

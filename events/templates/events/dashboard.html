@@ -1,0 +1,121 @@
+{% extends "events/base.html" %}
+{% load tz %}
+
+{% block title %}Dashboard | Gridwatch{% endblock %}
+
+{% block content %}
+<h1>Dashboard</h1>
+
+<section class="dashboard-cards" aria-label="Summary">
+  <article class="dashboard-card">
+    <h2>Open alerts</h2>
+    <p>{{ summary.open_alerts }}</p>
+  </article>
+  <article class="dashboard-card">
+    <h2>High and critical open</h2>
+    <p>{{ summary.critical_high_open }}</p>
+  </article>
+  <article class="dashboard-card">
+    <h2>Alerts, last 24 hours</h2>
+    <p>{{ summary.created_last_24_hours }}</p>
+  </article>
+  <article class="dashboard-card">
+    <h2>Open cases</h2>
+    <p>{{ summary.open_cases }}</p>
+  </article>
+  <article class="dashboard-card">
+    <h2>Events ingested, last 24 hours</h2>
+    <p>{{ summary.events_last_24_hours }}</p>
+  </article>
+</section>
+
+<section class="dashboard-panel">
+  <h2>Alerts per day, last seven days</h2>
+  {{ daily_chart_svg }}
+</section>
+
+<section class="dashboard-panel">
+  <h2>Open alerts by severity</h2>
+  {{ severity_chart_svg }}
+</section>
+
+<section class="dashboard-grid">
+  <div class="dashboard-panel">
+    <h2>Top rules, last seven days</h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Rule</th><th>Alerts</th></tr></thead>
+        <tbody>
+          {% for item in top_rules %}
+            <tr><td>{{ item.rule_id }}</td><td>{{ item.alert_count }}</td></tr>
+          {% empty %}
+            <tr><td class="empty" colspan="2">No recent alerts.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="dashboard-panel">
+    <h2>Top failed event sources, last 24 hours</h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Source address</th><th>Events</th></tr></thead>
+        <tbody>
+          {% for item in top_failed_sources %}
+            <tr><td>{{ item.src_ip }}</td><td>{{ item.event_count }}</td></tr>
+          {% empty %}
+            <tr><td class="empty" colspan="2">No failed events.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section class="dashboard-panel">
+  <h2>Recent alerts</h2>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>Severity</th><th>Rule</th><th>Group key</th><th>Status</th><th>Last event (UTC)</th></tr>
+      </thead>
+      <tbody>
+        {% for alert in recent_alerts %}
+          <tr>
+            <td>{{ alert.get_severity_display }}</td>
+            <td><a href="{% url 'alert-detail' alert.pk %}">{{ alert.rule_id }}: {{ alert.rule_title }}</a></td>
+            <td>{{ alert.group_key }}</td>
+            <td>{{ alert.get_status_display }}</td>
+            <td>{{ alert.last_event_time|timezone:"UTC"|date:"Y-m-d H:i:s" }}</td>
+          </tr>
+        {% empty %}
+          <tr><td class="empty" colspan="5">No alerts recorded.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="dashboard-panel">
+  <h2>Sources</h2>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Name</th><th>Source type</th><th>Active</th><th>Last seen (UTC)</th><th>Health</th></tr></thead>
+      <tbody>
+        {% for source in sources %}
+          <tr>
+            <td>{{ source.name }}</td>
+            <td>{{ source.get_source_type_display }}</td>
+            <td>{% if source.is_active %}Yes{% else %}No{% endif %}</td>
+            <td>{% if source.last_seen %}{{ source.last_seen|timezone:"UTC"|date:"Y-m-d H:i:s" }}{% else %}Never{% endif %}</td>
+            <td>{% if source.is_stale %}<span class="stale-label">Stale</span>{% else %}Fresh{% endif %}</td>
+          </tr>
+        {% empty %}
+          <tr><td class="empty" colspan="5">No sources configured.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

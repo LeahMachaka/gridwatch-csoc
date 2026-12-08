@@ -1,22 +1,57 @@
 import ipaddress
 import json
-from datetime import timedelta
+from datetime import datetime, time, timedelta
 
 from django.contrib import messages
-from django.contrib.auth.mixins import LoginRequiredMixin
+from django.contrib.auth import get_user_model
+from django.core.exceptions import ValidationError
+from django.db.models import Count, Q
+from django.db.models.functions import TruncDate
+from django.http import HttpResponse
+from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
+from django.utils.dateparse import parse_date
+from django.views import View
 from django.views.generic import DetailView, ListView
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from events.audit import (
+    ALERT_ASSIGNED,
+    ALERT_STATUS_CHANGED,
+    REPORT_EXPORTED,
+    audit_log,
+)
 from events.authentication import SourceTokenAuthentication
+from events.cases import (
+    add_note,
+    assign_case,
+    change_case_status,
+    close_case,
+    create_case_from_alert,
+    link_alert,
+)
+from events.dashboard_charts import render_bar_chart
+from events.forms import (
+    AlertAssignmentForm,
+    AlertStatusForm,
+    CaseAssignmentForm,
+    CaseCloseForm,
+    CaseNoteForm,
+    CasePromoteForm,
+    CaseStatusForm,
+)
 from events.ingest import enqueue_raw_events
-from events.models import Event
+from events.mixins import RolePermissionMixin
+from events.models import Alert, AuditLog, Case, Event, Source
 from events.permissions import IsIngestSource
+from events.reports import build_report_data, build_report_pdf
 from events.serializers import BatchSerializer
+from events.triage import assign_alert, change_alert_status
 
 
-class EventSearchView(LoginRequiredMixin, ListView):
+class EventSearchView(RolePermissionMixin, ListView):
+    required_permissions = ("events.view_event",)
     model = Event
     template_name = "events/search.html"
     context_object_name = "events"
@@ -120,7 +155,8 @@ class EventSearchView(LoginRequiredMixin, ListView):
         return context
 
 
-class EventDetailView(LoginRequiredMixin, DetailView):
+class EventDetailView(RolePermissionMixin, DetailView):
+    required_permissions = ("events.view_event",)
     model = Event
     template_name = "events/detail.html"
     context_object_name = "event"
@@ -140,6 +176,555 @@ class EventDetailView(LoginRequiredMixin, DetailView):
             for field in self.object._meta.fields
         ]
         return context
+
+
+class DashboardView(RolePermissionMixin, View):
+    required_permissions = ("events.view_alert",)
+    template_name = "events/dashboard.html"
+
+    def get(self, request):
+        now = timezone.now()
+        today = timezone.localdate(now)
+        first_day = today - timedelta(days=6)
+        next_day = today + timedelta(days=1)
+        day_start = timezone.make_aware(datetime.combine(first_day, time.min))
+        day_end = timezone.make_aware(datetime.combine(next_day, time.min))
+        last_24_hours = now - timedelta(hours=24)
+        open_statuses = [Alert.Status.NEW, Alert.Status.INVESTIGATING]
+
+        alert_summary = Alert.objects.aggregate(
+            open_alerts=Count("pk", filter=Q(status__in=open_statuses)),
+            critical_high_open=Count(
+                "pk",
+                filter=Q(
+                    status__in=open_statuses,
+                    severity__in=[
+                        Alert.Severity.HIGH,
+                        Alert.Severity.CRITICAL,
+                    ],
+                ),
+            ),
+            created_last_24_hours=Count(
+                "pk",
+                filter=Q(created_at__gte=last_24_hours),
+            ),
+        )
+        summary = {
+            **alert_summary,
+            "open_cases": Case.objects.filter(
+                status__in=["open", "in_progress"]
+            ).count(),
+            "events_last_24_hours": Event.objects.filter(
+                ingest_time__gte=last_24_hours
+            ).count(),
+        }
+
+        daily_counts = {
+            row["day"]: row["count"]
+            for row in Alert.objects.filter(
+                created_at__gte=day_start,
+                created_at__lt=day_end,
+            )
+            .annotate(day=TruncDate("created_at"))
+            .values("day")
+            .annotate(count=Count("pk"))
+            .order_by("day")
+        }
+        daily_alerts = [
+            {
+                "date": first_day + timedelta(days=offset),
+                "label": (first_day + timedelta(days=offset)).strftime("%b %d"),
+                "count": daily_counts.get(first_day + timedelta(days=offset), 0),
+            }
+            for offset in range(7)
+        ]
+
+        severity_counts = {
+            row["severity"]: row["count"]
+            for row in Alert.objects.filter(status__in=open_statuses)
+            .values("severity")
+            .annotate(count=Count("pk"))
+        }
+        open_alerts_by_severity = [
+            {
+                "label": label,
+                "value": severity_counts.get(value, 0),
+            }
+            for value, label in Alert.Severity.choices
+        ]
+        top_rules = list(
+            Alert.objects.filter(created_at__gte=day_start)
+            .values("rule_id")
+            .annotate(alert_count=Count("pk"))
+            .order_by("-alert_count", "rule_id")[:5]
+        )
+        top_failed_sources = list(
+            Event.objects.filter(
+                ingest_time__gte=last_24_hours,
+                outcome=Event.Outcome.FAILURE,
+                src_ip__isnull=False,
+            )
+            .values("src_ip")
+            .annotate(event_count=Count("pk"))
+            .order_by("-event_count", "src_ip")[:5]
+        )
+        recent_alerts = Alert.objects.only(
+            "id",
+            "severity",
+            "rule_id",
+            "rule_title",
+            "group_key",
+            "status",
+            "last_event_time",
+            "created_at",
+        ).order_by("-created_at", "-pk")[:10]
+
+        stale_before = now - timedelta(minutes=15)
+        sources = list(
+            Source.objects.only(
+                "id",
+                "name",
+                "source_type",
+                "is_active",
+                "last_seen",
+            ).order_by("name")
+        )
+        for source in sources:
+            source.is_stale = (
+                source.last_seen is None or source.last_seen < stale_before
+            )
+
+        context = {
+            "summary": summary,
+            "daily_alerts": daily_alerts,
+            "daily_chart_svg": render_bar_chart(
+                [
+                    {"label": item["label"], "value": item["count"]}
+                    for item in daily_alerts
+                ],
+                label="Alerts per day for the last seven days",
+            ),
+            "open_alerts_by_severity": open_alerts_by_severity,
+            "severity_chart_svg": render_bar_chart(
+                open_alerts_by_severity,
+                horizontal=True,
+                label="Open alerts by severity",
+            ),
+            "top_rules": top_rules,
+            "top_failed_sources": top_failed_sources,
+            "recent_alerts": recent_alerts,
+            "sources": sources,
+        }
+        return render(request, self.template_name, context)
+
+
+class AlertListView(RolePermissionMixin, ListView):
+    required_permissions = ("events.view_alert",)
+    model = Alert
+    template_name = "events/alert_list.html"
+    context_object_name = "alerts"
+    paginate_by = 25
+
+    time_ranges = {
+        "1h": timedelta(hours=1),
+        "24h": timedelta(hours=24),
+        "7d": timedelta(days=7),
+        "all": None,
+    }
+
+    def get_queryset(self):
+        queryset = Alert.objects.select_related("assigned_to")
+        self.filters = {
+            key: self.request.GET.get(key, "").strip()
+            for key in ("status", "severity", "rule_id", "assignee", "range")
+        }
+        status = self.filters["status"] or "active"
+        self.filters["status"] = status
+        if status == "active":
+            queryset = queryset.filter(
+                status__in=[Alert.Status.NEW, Alert.Status.INVESTIGATING]
+            )
+        elif status != "all" and status in Alert.Status.values:
+            queryset = queryset.filter(status=status)
+        if self.filters["severity"] in {
+            str(value) for value, _ in Alert.Severity.choices
+        }:
+            queryset = queryset.filter(severity=self.filters["severity"])
+        if self.filters["rule_id"]:
+            queryset = queryset.filter(rule_id__icontains=self.filters["rule_id"])
+        assignee = self.filters["assignee"]
+        if assignee == "me":
+            queryset = queryset.filter(assigned_to=self.request.user)
+        elif assignee == "unassigned":
+            queryset = queryset.filter(assigned_to__isnull=True)
+        elif assignee:
+            queryset = queryset.filter(assigned_to_id=assignee)
+
+        range_value = self.filters["range"] or "all"
+        if range_value not in self.time_ranges:
+            range_value = "all"
+        self.filters["range"] = range_value
+        duration = self.time_ranges[range_value]
+        if duration is not None:
+            queryset = queryset.filter(last_event_time__gte=timezone.now() - duration)
+        return queryset.order_by("-severity", "-last_event_time")
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context.update(
+            {
+                "filters": self.filters,
+                "statuses": [("active", "New and investigating"), ("all", "All")]
+                + list(Alert.Status.choices),
+                "severities": Alert.Severity.choices,
+                "assignees": get_user_model().objects.order_by("username"),
+                "time_ranges": [
+                    ("1h", "Last hour"),
+                    ("24h", "Last 24 hours"),
+                    ("7d", "Last 7 days"),
+                    ("all", "All time"),
+                ],
+            }
+        )
+        return context
+
+
+class AlertDetailView(RolePermissionMixin, DetailView):
+    required_permissions = ("events.view_alert",)
+    model = Alert
+    template_name = "events/alert_detail.html"
+    context_object_name = "alert"
+
+    def get_queryset(self):
+        return Alert.objects.select_related("assigned_to")
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        technique = self.object.attack_technique
+        technique_path = technique.replace(".", "/")
+        context.update(
+            {
+                "attack_url": (
+                    f"https://attack.mitre.org/techniques/{technique_path}/"
+                    if technique
+                    else ""
+                ),
+                "linked_events": self.object.events.order_by("-event_time", "-pk")[
+                    :100
+                ],
+                "notification_logs": self.object.notification_logs.all(),
+                "status_form": AlertStatusForm(initial={"status": self.object.status}),
+                "assignment_form": AlertAssignmentForm(
+                    initial={"assignee": self.object.assigned_to_id}
+                ),
+                "case_promote_form": CasePromoteForm(),
+            }
+        )
+        return context
+
+
+class AlertPromoteView(RolePermissionMixin, View):
+    required_permissions = ("events.add_case",)
+
+    def dispatch(self, request, *args, **kwargs):
+        if request.method == "POST" and request.POST.get("action") == "link":
+            self.required_permissions = ("events.change_case",)
+        return super().dispatch(request, *args, **kwargs)
+
+    def post(self, request, pk):
+        alert = Alert.objects.get(pk=pk)
+        form = CasePromoteForm(request.POST)
+        if not form.is_valid():
+            messages.error(request, "; ".join(
+                error
+                for errors in form.errors.values()
+                for error in errors
+            ))
+            return redirect("alert-detail", pk=alert.pk)
+
+        if form.cleaned_data["action"] == CasePromoteForm.ACTION_CREATE:
+            case = create_case_from_alert(alert, request.user)
+            messages.success(request, "Case created from alert.")
+        else:
+            case = form.cleaned_data["case"]
+            try:
+                link_alert(case, alert, request.user)
+            except ValidationError as exc:
+                messages.error(request, " ".join(exc.messages))
+                return redirect("alert-detail", pk=alert.pk)
+            messages.success(request, "Alert added to case.")
+        return redirect("case-detail", pk=case.pk)
+
+
+class AlertStatusView(RolePermissionMixin, View):
+    required_permissions = ("events.change_alert",)
+
+    def post(self, request, pk):
+        alert = Alert.objects.get(pk=pk)
+        form = AlertStatusForm(request.POST)
+        if not form.is_valid():
+            errors = [
+                message
+                for field_errors in form.errors.values()
+                for message in field_errors
+            ]
+            messages.error(request, "; ".join(errors))
+            return redirect("alert-detail", pk=alert.pk)
+        old_status = alert.status
+        try:
+            change_alert_status(
+                alert,
+                form.cleaned_data["status"],
+                request.user,
+                form.cleaned_data["note"],
+            )
+        except ValidationError as exc:
+            messages.error(request, " ".join(exc.messages))
+        else:
+            audit_log(
+                request,
+                ALERT_STATUS_CHANGED,
+                obj=alert,
+                old_status=old_status,
+                new_status=alert.status,
+                note=form.cleaned_data["note"],
+            )
+            messages.success(request, "Alert status updated.")
+        return redirect("alert-detail", pk=alert.pk)
+
+
+class AlertAssignView(RolePermissionMixin, View):
+    required_permissions = ("events.change_alert",)
+
+    def post(self, request, pk):
+        alert = Alert.objects.get(pk=pk)
+        form = AlertAssignmentForm(request.POST)
+        if not form.is_valid():
+            messages.error(request, "Select a valid assignee.")
+            return redirect("alert-detail", pk=alert.pk)
+        old_assignee_id = alert.assigned_to_id
+        assignee = form.cleaned_data["assignee"]
+        assign_alert(alert, assignee, request.user)
+        audit_log(
+            request,
+            ALERT_ASSIGNED,
+            obj=alert,
+            old_assignee_id=old_assignee_id,
+            assignee_id=assignee.pk if assignee else None,
+        )
+        messages.success(request, "Alert assignment updated.")
+        return redirect("alert-detail", pk=alert.pk)
+
+
+class AuditLogView(RolePermissionMixin, ListView):
+    required_permissions = ("events.view_auditlog",)
+    model = AuditLog
+    template_name = "events/audit.html"
+    context_object_name = "audit_entries"
+    paginate_by = 50
+
+    def get_queryset(self):
+        queryset = AuditLog.objects.select_related("actor").order_by("-timestamp")
+        self.filters = {
+            key: self.request.GET.get(key, "").strip()
+            for key in ("actor", "action", "date_from", "date_to")
+        }
+        if self.filters["actor"]:
+            queryset = queryset.filter(
+                actor_username__icontains=self.filters["actor"]
+            )
+        if self.filters["action"]:
+            queryset = queryset.filter(action__icontains=self.filters["action"])
+        if self.filters["date_from"]:
+            start_date = parse_date(self.filters["date_from"])
+            if start_date is not None:
+                queryset = queryset.filter(timestamp__date__gte=start_date)
+        if self.filters["date_to"]:
+            end_date = parse_date(self.filters["date_to"])
+            if end_date is not None:
+                queryset = queryset.filter(timestamp__date__lte=end_date)
+        return queryset
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        for entry in context["audit_entries"]:
+            entry.detail_text = json.dumps(
+                entry.detail,
+                indent=2,
+                sort_keys=True,
+                ensure_ascii=True,
+            )
+        context["filters"] = self.filters
+        return context
+
+
+class CaseListView(RolePermissionMixin, ListView):
+    required_permissions = ("events.view_case",)
+    model = Case
+    template_name = "events/case_list.html"
+    context_object_name = "cases"
+    paginate_by = 25
+
+    def get_queryset(self):
+        queryset = Case.objects.select_related("owner", "created_by")
+        self.filters = {
+            key: self.request.GET.get(key, "").strip()
+            for key in ("status", "owner")
+        }
+        if self.filters["status"] and self.filters["status"] in Case.Status.values:
+            queryset = queryset.filter(status=self.filters["status"])
+        if self.filters["owner"] == "me":
+            queryset = queryset.filter(owner=self.request.user)
+        elif self.filters["owner"] == "unassigned":
+            queryset = queryset.filter(owner__isnull=True)
+        elif self.filters["owner"].isdecimal():
+            queryset = queryset.filter(owner_id=self.filters["owner"])
+        return queryset.order_by("-created_at", "-pk")
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context.update(
+            {
+                "filters": self.filters,
+                "statuses": Case.Status.choices,
+                "owners": get_user_model().objects.order_by("username"),
+            }
+        )
+        return context
+
+
+class CaseDetailView(RolePermissionMixin, DetailView):
+    required_permissions = ("events.view_case",)
+    model = Case
+    template_name = "events/case_detail.html"
+    context_object_name = "case"
+
+    def get_queryset(self):
+        return Case.objects.select_related("owner", "created_by").prefetch_related(
+            "alerts"
+        )
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        event_ids = self.object.alerts.values_list("events__pk", flat=True)
+        timeline = list(
+            Event.objects.filter(pk__in=event_ids)
+            .order_by("event_time", "pk")
+            .distinct()[:301]
+        )
+        context.update(
+            {
+                "linked_alerts": self.object.alerts.order_by(
+                    "-last_event_time", "-pk"
+                ),
+                "activities": self.object.activities.select_related("actor").all(),
+                "notes": self.object.notes.select_related("author").all(),
+                "evidence_timeline": timeline[:300],
+                "timeline_has_more": len(timeline) > 300,
+                "note_form": CaseNoteForm(),
+                "status_form": CaseStatusForm(initial={"status": self.object.status}),
+                "assignment_form": CaseAssignmentForm(
+                    initial={"owner": self.object.owner_id}
+                ),
+                "close_form": CaseCloseForm(),
+            }
+        )
+        return context
+
+
+class CaseReportView(RolePermissionMixin, View):
+    required_permissions = ("events.export_report",)
+
+    def get(self, request, pk):
+        case = get_object_or_404(Case, pk=pk)
+        pdf = build_report_pdf(build_report_data(case))
+        audit_log(request, REPORT_EXPORTED, obj=case, format="pdf")
+        response = HttpResponse(pdf, content_type="application/pdf")
+        response["Content-Disposition"] = (
+            f'attachment; filename="GridWatch_incident_{case.pk}.pdf"'
+        )
+        return response
+
+
+class CaseNoteView(RolePermissionMixin, View):
+    required_permissions = ("events.add_casenote",)
+
+    def post(self, request, pk):
+        case = Case.objects.get(pk=pk)
+        form = CaseNoteForm(request.POST)
+        if not form.is_valid():
+            messages.error(request, "; ".join(
+                error
+                for errors in form.errors.values()
+                for error in errors
+            ))
+        else:
+            try:
+                add_note(case, request.user, form.cleaned_data["body"])
+            except ValidationError as exc:
+                messages.error(request, " ".join(exc.messages))
+            else:
+                messages.success(request, "Investigation note added.")
+        return redirect("case-detail", pk=case.pk)
+
+
+class CaseStatusView(RolePermissionMixin, View):
+    required_permissions = ("events.change_case",)
+
+    def post(self, request, pk):
+        case = Case.objects.get(pk=pk)
+        form = CaseStatusForm(request.POST)
+        if not form.is_valid():
+            messages.error(request, "Select a valid case status.")
+        else:
+            try:
+                change_case_status(case, form.cleaned_data["status"], request.user)
+            except ValidationError as exc:
+                messages.error(request, " ".join(exc.messages))
+            else:
+                messages.success(request, "Case status updated.")
+        return redirect("case-detail", pk=case.pk)
+
+
+class CaseAssignView(RolePermissionMixin, View):
+    required_permissions = ("events.change_case",)
+
+    def post(self, request, pk):
+        case = Case.objects.get(pk=pk)
+        form = CaseAssignmentForm(request.POST)
+        if not form.is_valid():
+            messages.error(request, "Select a valid case owner.")
+        else:
+            assign_case(case, form.cleaned_data["owner"], request.user)
+            messages.success(request, "Case owner updated.")
+        return redirect("case-detail", pk=case.pk)
+
+
+class CaseCloseView(RolePermissionMixin, View):
+    required_permissions = ("events.change_case",)
+
+    def post(self, request, pk):
+        case = Case.objects.get(pk=pk)
+        form = CaseCloseForm(request.POST)
+        if not form.is_valid():
+            messages.error(request, "; ".join(
+                error
+                for errors in form.errors.values()
+                for error in errors
+            ))
+        else:
+            try:
+                close_case(
+                    case,
+                    request.user,
+                    form.cleaned_data["outcome"],
+                    form.cleaned_data["summary"],
+                )
+            except ValidationError as exc:
+                messages.error(request, " ".join(exc.messages))
+            else:
+                messages.success(request, "Case closed.")
+        return redirect("case-detail", pk=case.pk)
 
 
 class IngestView(APIView):
