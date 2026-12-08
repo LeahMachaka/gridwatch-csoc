@@ -1,0 +1,19 @@
+id: PHY-007
+title: Device clock drift
+description: Detects a sensor timestamp that exceeds the configured clock drift tolerance.
+severity: medium
+enabled: true
+source_types:
+  - sensor
+type: match
+match:
+  extra.clock_drift_flag: true
+group_by: host_or_device
+suppress: 1h
+tags:
+  - physical
+false_positives: A device that has been offline or recently restarted may report an incorrect local clock.
+recommendations:
+  - Compare the device timestamp with the server received time.
+  - Check the device time source and synchronisation settings.
+  - Review event ordering for the affected device.

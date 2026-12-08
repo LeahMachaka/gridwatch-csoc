@@ -1,0 +1,27 @@
+{
+  "format": "mixed",
+  "name": "sensor_silence",
+  "description": "A device stops reporting and is checked twice for silence.",
+  "devices": [
+    {
+      "device_id": "gw-node-02",
+      "gateway_host": "NetworkSec-Lab",
+      "site": "south-yard",
+      "location": "south-gate",
+      "heartbeat_interval_seconds": 60,
+      "baseline": {
+        "tilt_deg": {
+          "min": -10,
+          "max": 15
+        }
+      }
+    }
+  ],
+  "log": "sensor_silence.jsonl",
+  "expect_alerts": [
+    {
+      "rule_id": "PHY-001",
+      "group_key": "host_or_device=gw-node-02"
+    }
+  ]
+}

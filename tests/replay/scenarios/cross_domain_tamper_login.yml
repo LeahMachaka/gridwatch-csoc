@@ -1,0 +1,31 @@
+{
+  "format": "mixed",
+  "name": "cross_domain_tamper_login",
+  "description": "A physical tamper is followed by a login on its gateway.",
+  "devices": [
+    {
+      "device_id": "gw-node-01",
+      "gateway_host": "NetworkSec-Lab",
+      "site": "north-yard",
+      "location": "north-gate",
+      "heartbeat_interval_seconds": 60,
+      "baseline": {
+        "tilt_deg": {
+          "min": -10,
+          "max": 15
+        }
+      }
+    }
+  ],
+  "log": "cross_domain_tamper_login.jsonl",
+  "expect_alerts": [
+    {
+      "rule_id": "PHY-002",
+      "group_key": "host_or_device=gw-node-01"
+    },
+    {
+      "rule_id": "XDM-001",
+      "group_key": "gateway=NetworkSec-Lab"
+    }
+  ]
+}

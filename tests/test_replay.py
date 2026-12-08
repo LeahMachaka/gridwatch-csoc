@@ -1,3 +1,7 @@
+import json
+import subprocess
+import sys
+from datetime import datetime
 from io import StringIO
 from pathlib import Path
 
@@ -6,9 +10,11 @@ import yaml
 from django.conf import settings
 from django.core.management import call_command
 
+from events.device_health import check_devices
 from events.detection.engine import get_engine, reset_engine
 from events.detection.state import MemoryWindowStore
-from events.models import Alert, Source
+from events.models import Alert, Device, Source, SourceType
+from events.sensors import process_sensor_message, validate_sensor_payload
 from events.tasks import process_raw_events
 
 REPLAY_DIR = Path(__file__).parent / "replay"
@@ -20,7 +26,92 @@ def load_scenario(path):
         return yaml.safe_load(scenario_file)
 
 
-@pytest.mark.django_db
+def _scenario_datetime(value):
+    return datetime.fromisoformat(value.replace("Z", "+00:00"))
+
+
+def _create_mixed_devices(scenario, scenario_path):
+    devices = {}
+    for spec in scenario["devices"]:
+        device_id = spec["device_id"]
+        source = Source.objects.create(
+            name=f"replay-{scenario_path.stem}-{device_id}",
+            source_type=SourceType.SENSOR,
+            token_hash="0" * 64,
+        )
+        device = Device.objects.create(
+            source=source,
+            device_id=device_id,
+            gateway_host=spec["gateway_host"],
+            site=spec["site"],
+            location=spec["location"],
+            heartbeat_interval_seconds=spec["heartbeat_interval_seconds"],
+            baseline=spec.get("baseline", {}),
+        )
+        devices[device_id] = (device, source)
+    return devices
+
+
+def _process_mixed_scenario(scenario, scenario_path):
+    devices = _create_mixed_devices(scenario, scenario_path)
+    linux_source = None
+    log_path = REPLAY_DIR / "logs" / scenario["log"]
+    for line in log_path.read_text(encoding="utf-8").splitlines():
+        record = json.loads(line)
+        if "health_check" in record:
+            check_devices(_scenario_datetime(record["health_check"]))
+        elif record["source"] == "sensor":
+            _, source = devices[record["device"]]
+            body = record["body"]
+            process_sensor_message(
+                source,
+                json.dumps(body, separators=(",", ":")),
+                validate_sensor_payload(body),
+                _scenario_datetime(record["recv"]),
+            )
+        elif record["source"] == "linux_auth":
+            if linux_source is None:
+                linux_source = Source.objects.create(
+                    name=f"replay-{scenario_path.stem}-linux-auth",
+                    source_type=SourceType.LINUX_AUTH,
+                    token_hash="1" * 64,
+                )
+            process_raw_events.delay(
+                linux_source.pk,
+                [{"message": record["line"]}],
+            )
+        else:
+            raise AssertionError(f"Unknown mixed replay record: {record!r}")
+
+
+def _run_scenario(scenario_path, scenario, monkeypatch):
+    from events.detection import state
+
+    store = MemoryWindowStore()
+    monkeypatch.setattr(state, "_store_override", store)
+    reset_engine()
+    assert get_engine().rules
+    settings.CELERY_TASK_ALWAYS_EAGER = True
+
+    if scenario.get("format") == "mixed":
+        _process_mixed_scenario(scenario, scenario_path)
+    else:
+        source = Source.objects.create(
+            name=f"replay-{scenario_path.stem}",
+            source_type=scenario["source_type"],
+            token_hash="0" * 64,
+        )
+        log_path = REPLAY_DIR / "logs" / scenario["log"]
+        lines = log_path.read_text(encoding="utf-8").splitlines()
+        for offset in range(0, len(lines), 50):
+            records = [
+                {"message": line, "host": scenario["host"]}
+                for line in lines[offset : offset + 50]
+            ]
+            process_raw_events.delay(source.pk, records)
+
+
+@pytest.mark.django_db(transaction=True)
 @pytest.mark.parametrize(
     "scenario_path",
     SCENARIO_FILES,
@@ -31,29 +122,8 @@ def test_replay_scenario_matches_expected_alerts(
     monkeypatch,
     memory_detection_store,
 ):
-    from events.detection import state
-
     scenario = load_scenario(scenario_path)
-    store = MemoryWindowStore()
-    monkeypatch.setattr(state, "_store_override", store)
-    reset_engine()
-    rules = get_engine().rules
-    assert rules
-
-    source = Source.objects.create(
-        name=f"replay-{scenario_path.stem}",
-        source_type=scenario["source_type"],
-        token_hash="0" * 64,
-    )
-    log_path = REPLAY_DIR / "logs" / scenario["log"]
-    lines = log_path.read_text(encoding="utf-8").splitlines()
-    settings.CELERY_TASK_ALWAYS_EAGER = True
-    for offset in range(0, len(lines), 50):
-        records = [
-            {"message": line, "host": scenario["host"]}
-            for line in lines[offset : offset + 50]
-        ]
-        process_raw_events.delay(source.pk, records)
+    _run_scenario(scenario_path, scenario, monkeypatch)
 
     actual = set(
         Alert.objects.values_list("rule_id", "group_key")
@@ -80,6 +150,29 @@ def test_every_enabled_rule_is_covered_by_a_scenario():
     assert enabled_rule_ids <= expected_rule_ids
 
 
+def test_sensor_scenario_generator_preserves_committed_files():
+    generated_paths = []
+    for scenario_path in SCENARIO_FILES:
+        scenario = load_scenario(scenario_path)
+        if scenario.get("format") == "mixed":
+            generated_paths.extend(
+                (scenario_path, REPLAY_DIR / "logs" / scenario["log"])
+            )
+    committed_bytes = [path.read_bytes() for path in generated_paths]
+
+    project_root = REPLAY_DIR.parent.parent
+    subprocess.run(
+        [
+            sys.executable,
+            str(project_root / "scripts" / "generate_sensor_scenarios.py"),
+        ],
+        cwd=project_root,
+        check=True,
+    )
+
+    assert [path.read_bytes() for path in generated_paths] == committed_bytes
+
+
 def test_replay_log_command_groups_detections_without_database_writes():
     output = StringIO()
     call_command(
@@ -96,7 +189,7 @@ def test_replay_log_command_groups_detections_without_database_writes():
     assert "  4  2026-01-15T12:00:24+00:00  2026-01-15T12:00:42+00:00" in text
 
 
-@pytest.mark.django_db
+@pytest.mark.django_db(transaction=True)
 @pytest.mark.parametrize(
     "scenario_path",
     [
@@ -111,27 +204,7 @@ def test_benign_scenarios_produce_no_alerts(
     monkeypatch,
     memory_detection_store,
 ):
-    from events.detection import state
-
     scenario = load_scenario(scenario_path)
-    settings.CELERY_TASK_ALWAYS_EAGER = True
-    monkeypatch.setattr(state, "_store_override", MemoryWindowStore())
-    reset_engine()
-    source = Source.objects.create(
-        name=f"benign-replay-{scenario_path.stem}",
-        source_type=scenario["source_type"],
-        token_hash="0" * 64,
-    )
-    lines = (REPLAY_DIR / "logs" / scenario["log"]).read_text(
-        encoding="utf-8"
-    ).splitlines()
-    for offset in range(0, len(lines), 50):
-        process_raw_events.delay(
-            source.pk,
-            [
-                {"message": line, "host": scenario["host"]}
-                for line in lines[offset : offset + 50]
-            ],
-        )
+    _run_scenario(scenario_path, scenario, monkeypatch)
 
     assert Alert.objects.count() == 0

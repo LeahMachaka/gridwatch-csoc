@@ -1,0 +1,22 @@
+id: PHY-003
+title: Repeated tamper events
+description: Detects at least three tamper events from one device within ten minutes.
+severity: high
+enabled: true
+source_types:
+  - sensor
+type: threshold
+match:
+  action: tamper
+group_by: host_or_device
+threshold:
+  count: 3
+  window: 10m
+suppress: 30m
+tags:
+  - physical
+false_positives: Repeated authorised handling during installation or repair can trigger multiple tamper events.
+recommendations:
+  - Confirm whether work was scheduled at the device location.
+  - Inspect the enclosure, mounting, and sensor connections.
+  - Review other events from this device and its site.

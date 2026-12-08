@@ -1,0 +1,1 @@
+{"source":"sensor","device":"gw-node-01","recv":"2026-01-15T12:00:00+00:00","body":{"device_id":"gw-node-01","boot":1,"seq":0,"ts":"2026-01-15T12:10:00+00:00","type":"heartbeat","readings":{"tilt_deg":2},"battery_pct":90,"rssi":-48,"fw":"1.0.0"}}

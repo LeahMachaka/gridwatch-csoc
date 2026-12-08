@@ -1,0 +1,22 @@
+{
+  "format": "mixed",
+  "name": "sensor_normal",
+  "description": "Thirty minutes of normal heartbeats and a single non-tamper tilt.",
+  "devices": [
+    {
+      "device_id": "gw-node-01",
+      "gateway_host": "NetworkSec-Lab",
+      "site": "north-yard",
+      "location": "north-gate",
+      "heartbeat_interval_seconds": 60,
+      "baseline": {
+        "tilt_deg": {
+          "min": -10,
+          "max": 15
+        }
+      }
+    }
+  ],
+  "log": "sensor_normal.jsonl",
+  "expect_alerts": []
+}

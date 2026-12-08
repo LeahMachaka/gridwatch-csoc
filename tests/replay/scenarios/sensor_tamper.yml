@@ -1,0 +1,27 @@
+{
+  "format": "mixed",
+  "name": "sensor_tamper",
+  "description": "A single device tamper event.",
+  "devices": [
+    {
+      "device_id": "gw-node-02",
+      "gateway_host": "NetworkSec-Lab",
+      "site": "south-yard",
+      "location": "south-gate",
+      "heartbeat_interval_seconds": 60,
+      "baseline": {
+        "tilt_deg": {
+          "min": -10,
+          "max": 15
+        }
+      }
+    }
+  ],
+  "log": "sensor_tamper.jsonl",
+  "expect_alerts": [
+    {
+      "rule_id": "PHY-002",
+      "group_key": "host_or_device=gw-node-02"
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "format": "mixed",
+  "name": "sensor_replay",
+  "description": "A sensor repeats an already accepted sequence number.",
+  "devices": [
+    {
+      "device_id": "gw-node-01",
+      "gateway_host": "NetworkSec-Lab",
+      "site": "north-yard",
+      "location": "north-gate",
+      "heartbeat_interval_seconds": 60,
+      "baseline": {
+        "tilt_deg": {
+          "min": -10,
+          "max": 15
+        }
+      }
+    }
+  ],
+  "log": "sensor_replay.jsonl",
+  "expect_alerts": [
+    {
+      "rule_id": "PHY-005",
+      "group_key": "host_or_device=gw-node-01"
+    }
+  ]
+}

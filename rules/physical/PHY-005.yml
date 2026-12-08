@@ -1,0 +1,19 @@
+id: PHY-005
+title: Replayed sensor message
+description: Detects a sensor message whose boot and sequence values indicate that it was replayed.
+severity: high
+enabled: true
+source_types:
+  - sensor
+type: match
+match:
+  extra.seq_anomaly: replay
+group_by: host_or_device
+suppress: 30m
+tags:
+  - physical
+false_positives: A gateway retry or duplicate delivery may resend a previously accepted sensor message.
+recommendations:
+  - Compare the message sequence with the device event history.
+  - Check gateway retry and buffering behaviour.
+  - Investigate unexpected duplicate or delayed traffic.
