@@ -7,6 +7,7 @@ from django.utils import timezone
 
 from events.detection.alerts import persist_detection
 from events.detection.engine import get_engine
+from events.device_health import check_devices
 from events.models import Event, Source
 from events.parsers import generic, get_parser
 from events.retention import purge_old_events
@@ -17,6 +18,11 @@ logger = logging.getLogger(__name__)
 @shared_task
 def purge_events() -> int:
     return purge_old_events(settings.EVENT_RETENTION_DAYS)
+
+
+@shared_task
+def check_device_health() -> int:
+    return len(check_devices(timezone.now()))
 
 
 @shared_task

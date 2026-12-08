@@ -13,4 +13,8 @@ app.conf.beat_schedule = {
         "task": "events.tasks.purge_events",
         "schedule": crontab(hour=3, minute=0),
     },
+    "check-device-health-every-30-seconds": {
+        "task": "events.tasks.check_device_health",
+        "schedule": 30.0,
+    },
 }

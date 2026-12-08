@@ -17,12 +17,14 @@ def test_role_groups_exist_with_expected_permissions():
     expected_by_role = {
         "Viewer": {
             "events.view_event",
+            "events.view_device",
             "events.view_alert",
             "events.view_case",
             "events.view_casenote",
         },
         "Analyst": {
             "events.view_event",
+            "events.view_device",
             "events.view_alert",
             "events.view_case",
             "events.view_casenote",
@@ -34,6 +36,7 @@ def test_role_groups_exist_with_expected_permissions():
         },
         "Admin": {
             "events.view_event",
+            "events.view_device",
             "events.view_alert",
             "events.view_case",
             "events.view_casenote",

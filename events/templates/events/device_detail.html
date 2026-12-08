@@ -1,0 +1,110 @@
+{% extends "events/base.html" %}
+{% load tz %}
+
+{% block title %}Device {{ device.device_id }} | Gridwatch{% endblock %}
+
+{% block content %}
+<p><a href="{% url 'device-list' %}">Back to devices</a></p>
+<h1>Device {{ device.device_id }}</h1>
+
+<section class="dashboard-panel">
+  <h2>Device details</h2>
+  <dl>
+    <dt>Device ID</dt><dd>{{ device.device_id }}</dd>
+    <dt>Name</dt><dd>{{ device.name|default:"Unknown" }}</dd>
+    <dt>Site</dt><dd>{{ device.site }}</dd>
+    <dt>Location</dt><dd>{{ device.location }}</dd>
+    <dt>Type</dt><dd>{{ device.get_device_type_display }}</dd>
+    <dt>Gateway host</dt><dd>{{ device.gateway_host }}</dd>
+    <dt>Status</dt><dd>{{ device.display_status }}</dd>
+    <dt>Last seen (UTC)</dt>
+    <dd>
+      {% if device.last_seen %}
+        {{ device.last_seen|timezone:"UTC"|date:"Y-m-d H:i:s" }}
+        ({{ device.last_seen|timesince }} ago)
+      {% else %}
+        Never
+      {% endif %}
+    </dd>
+    <dt>Last sequence</dt>
+    <dd>{% if device.last_seq != None %}{{ device.last_seq }}{% else %}Never{% endif %}</dd>
+    <dt>Battery</dt>
+    <dd>{% if device.last_battery_pct != None %}{{ device.last_battery_pct }}%{% else %}Unknown{% endif %}</dd>
+    <dt>Signal</dt>
+    <dd>{% if device.last_rssi != None %}{{ device.last_rssi }} dBm{% else %}Unknown{% endif %}</dd>
+    <dt>Firmware</dt><dd>{{ device.firmware|default:"Unknown" }}</dd>
+    <dt>Open alerts</dt><dd>{{ open_alert_count }}</dd>
+    <dt>Expected heartbeat interval</dt><dd>{{ device.heartbeat_interval_seconds }} seconds</dd>
+    <dt>Active</dt><dd>{% if device.is_active %}Yes{% else %}No{% endif %}</dd>
+  </dl>
+</section>
+
+<section class="dashboard-panel">
+  <h2>Baseline ranges</h2>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Reading</th><th>Minimum</th><th>Maximum</th></tr></thead>
+      <tbody>
+        {% for reading, range in device.baseline.items %}
+          <tr><td>{{ reading }}</td><td>{{ range.min }}</td><td>{{ range.max }}</td></tr>
+        {% empty %}
+          <tr><td class="empty" colspan="3">No baseline ranges configured.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="dashboard-panel">
+  <h2>Recent heartbeat readings</h2>
+  {{ sparkline_svg }}
+</section>
+
+<section class="dashboard-panel">
+  <h2>Recent events</h2>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>Time (UTC)</th><th>Category</th><th>Action</th><th>Outcome</th><th>Severity</th></tr>
+      </thead>
+      <tbody>
+        {% for event in events %}
+          <tr>
+            <td><a href="{% url 'events:detail' event.pk %}">{{ event.event_time|timezone:"UTC"|date:"Y-m-d H:i:s" }}</a></td>
+            <td>{{ event.category }}</td>
+            <td>{{ event.action }}</td>
+            <td>{{ event.get_outcome_display }}</td>
+            <td>{{ event.severity }}</td>
+          </tr>
+        {% empty %}
+          <tr><td class="empty" colspan="5">No events recorded.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="dashboard-panel">
+  <h2>Recent alerts</h2>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>Last event (UTC)</th><th>Rule</th><th>Status</th><th>Severity</th><th>Summary</th></tr>
+      </thead>
+      <tbody>
+        {% for alert in alerts %}
+          <tr>
+            <td>{{ alert.last_event_time|timezone:"UTC"|date:"Y-m-d H:i:s" }}</td>
+            <td><a href="{% url 'alert-detail' alert.pk %}">{{ alert.rule_id }}: {{ alert.rule_title }}</a></td>
+            <td>{{ alert.get_status_display }}</td>
+            <td>{{ alert.get_severity_display }}</td>
+            <td>{{ alert.summary }}</td>
+          </tr>
+        {% empty %}
+          <tr><td class="empty" colspan="5">No alerts recorded.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

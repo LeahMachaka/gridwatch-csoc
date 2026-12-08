@@ -1,5 +1,6 @@
 import ipaddress
 import json
+import math
 from datetime import datetime, time, timedelta
 
 from django.conf import settings
@@ -33,7 +34,7 @@ from events.cases import (
     create_case_from_alert,
     link_alert,
 )
-from events.dashboard_charts import render_bar_chart
+from events.dashboard_charts import render_bar_chart, render_sparkline
 from events.forms import (
     AlertAssignmentForm,
     AlertStatusForm,
@@ -45,7 +46,15 @@ from events.forms import (
 )
 from events.ingest import enqueue_raw_events
 from events.mixins import RolePermissionMixin
-from events.models import Alert, AuditLog, Case, Device, Event, Source, SourceType
+from events.models import (
+    Alert,
+    AuditLog,
+    Case,
+    Device,
+    Event,
+    Source,
+    SourceType,
+)
 from events.permissions import IsIngestSource
 from events.reports import build_report_data, build_report_pdf
 from events.serializers import BatchSerializer
@@ -181,6 +190,111 @@ class EventDetailView(RolePermissionMixin, DetailView):
         return context
 
 
+def _device_open_alerts(device):
+    return Alert.objects.filter(
+        status__in=[Alert.Status.NEW, Alert.Status.INVESTIGATING],
+        group_key__contains=f"host_or_device={device.device_id}",
+    )
+
+
+def _set_device_display_status(device):
+    device.display_status = (
+        "never reported"
+        if device.last_seen is None
+        else device.get_status_display().lower()
+    )
+
+
+def _is_numeric_reading(value):
+    return (
+        not isinstance(value, bool)
+        and isinstance(value, (int, float))
+        and (not isinstance(value, float) or math.isfinite(value))
+    )
+
+
+def _device_sparkline(device):
+    battery_values = []
+    tilt_values = []
+    heartbeats = Event.objects.filter(
+        source=device.source,
+        action="heartbeat",
+    ).order_by("-event_time", "-pk")[:50]
+
+    for event in heartbeats:
+        extra = event.extra if isinstance(event.extra, dict) else {}
+        battery = extra.get("battery_pct")
+        if _is_numeric_reading(battery):
+            battery_values.append(battery)
+
+        readings = extra.get("readings")
+        tilt = readings.get("tilt_deg") if isinstance(readings, dict) else None
+        if _is_numeric_reading(tilt):
+            tilt_values.append(tilt)
+
+    if battery_values:
+        return render_sparkline(
+            reversed(battery_values),
+            label=f"{device.device_id} battery percentage",
+        )
+    return render_sparkline(
+        reversed(tilt_values),
+        label=f"{device.device_id} tilt degrees",
+    )
+
+
+class DeviceListView(RolePermissionMixin, ListView):
+    required_permissions = ("events.view_device",)
+    model = Device
+    template_name = "events/device_list.html"
+    context_object_name = "devices"
+
+    def get_queryset(self):
+        devices = list(Device.objects.order_by("device_id"))
+        open_alert_group_keys = list(
+            Alert.objects.filter(
+                status__in=[Alert.Status.NEW, Alert.Status.INVESTIGATING]
+            ).values_list("group_key", flat=True)
+        )
+        for device in devices:
+            _set_device_display_status(device)
+            search_key = f"host_or_device={device.device_id}"
+            device.open_alert_count = sum(
+                search_key in group_key for group_key in open_alert_group_keys
+            )
+        return devices
+
+
+class DeviceDetailView(RolePermissionMixin, DetailView):
+    required_permissions = ("events.view_device",)
+    model = Device
+    template_name = "events/device_detail.html"
+    context_object_name = "device"
+    slug_field = "device_id"
+    slug_url_kwarg = "device_id"
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        device = self.object
+        _set_device_display_status(device)
+        context.update(
+            {
+                "open_alert_count": _device_open_alerts(device).count(),
+                "events": Event.objects.filter(
+                    source=device.source,
+                    host_or_device=device.device_id,
+                )
+                .order_by("-event_time", "-pk")[:50],
+                "alerts": Alert.objects.filter(
+                    group_key__contains=f"host_or_device={device.device_id}"
+                )
+                .order_by("-last_event_time", "-pk")[:10],
+                "sparkline_svg": _device_sparkline(device),
+            }
+        )
+        return context
+
+
 class DashboardView(RolePermissionMixin, View):
     required_permissions = ("events.view_alert",)
     template_name = "events/dashboard.html"
@@ -214,6 +328,9 @@ class DashboardView(RolePermissionMixin, View):
         )
         summary = {
             **alert_summary,
+            "silent_devices": Device.objects.filter(
+                status=Device.Status.SILENT,
+            ).count(),
             "open_cases": Case.objects.filter(
                 status__in=["open", "in_progress"]
             ).count(),

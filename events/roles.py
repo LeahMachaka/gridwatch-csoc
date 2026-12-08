@@ -1,12 +1,14 @@
 ROLE_PERMISSIONS = {
     "Viewer": [
         "events.view_event",
+        "events.view_device",
         "events.view_alert",
         "events.view_case",
         "events.view_casenote",
     ],
     "Analyst": [
         "events.view_event",
+        "events.view_device",
         "events.view_alert",
         "events.view_case",
         "events.view_casenote",
@@ -18,6 +20,7 @@ ROLE_PERMISSIONS = {
     ],
     "Admin": [
         "events.view_event",
+        "events.view_device",
         "events.view_alert",
         "events.change_alert",
         "events.view_auditlog",

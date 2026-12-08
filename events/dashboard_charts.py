@@ -1,3 +1,4 @@
+import math
 from html import escape
 
 from django.utils.safestring import mark_safe
@@ -41,7 +42,6 @@ def render_bar_chart(items, *, horizontal=False, label="Chart"):
             + "</svg>"
         )
         return mark_safe(svg)
-
     width = 560
     height = 240
     left = 20
@@ -77,4 +77,66 @@ def render_bar_chart(items, *, horizontal=False, label="Chart"):
         + "".join(elements)
         + "</svg>"
     )
+    return mark_safe(svg)
+
+
+def render_sparkline(values, *, label="Device readings"):
+    safe_label = escape(str(label), quote=True)
+    numeric_values = []
+    for value in values:
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            continue
+        try:
+            numeric_value = float(value)
+        except (OverflowError, ValueError):
+            continue
+        if math.isfinite(numeric_value):
+            numeric_values.append(numeric_value)
+
+    width = 320
+    height = 88
+    if not numeric_values:
+        return mark_safe(
+            f'<svg class="dashboard-chart" role="img" '
+            f'aria-label="{safe_label}" viewBox="0 0 {width} {height}" '
+            'xmlns="http://www.w3.org/2000/svg">'
+            '<text x="160" y="46" text-anchor="middle" '
+            'class="chart-label">No readings available</text>'
+            "</svg>"
+        )
+
+    padding = 8
+    plot_width = width - padding * 2
+    plot_height = height - padding * 2
+    minimum = min(numeric_values)
+    maximum = max(numeric_values)
+    spread = maximum - minimum
+    points = []
+    for index, value in enumerate(numeric_values):
+        x = (
+            width / 2
+            if len(numeric_values) == 1
+            else padding + plot_width * index / (len(numeric_values) - 1)
+        )
+        y = (
+            height / 2
+            if spread == 0
+            else padding + plot_height * (maximum - value) / spread
+        )
+        points.append(f"{x:.2f},{y:.2f}")
+
+    svg = (
+        f'<svg class="dashboard-chart" role="img" aria-label="{safe_label}" '
+        f'viewBox="0 0 {width} {height}" '
+        'xmlns="http://www.w3.org/2000/svg">'
+        f'<polyline points="{" ".join(points)}" fill="none" '
+        'stroke="var(--chart-primary)" stroke-width="2"/>'
+    )
+    if len(points) == 1:
+        x, y = points[0].split(",")
+        svg += (
+            f'<circle cx="{x}" cy="{y}" r="3" '
+            'fill="var(--chart-primary)"/>'
+        )
+    svg += "</svg>"
     return mark_safe(svg)
