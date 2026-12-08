@@ -1,7 +1,7 @@
 from collections.abc import Callable
 from typing import Any
 
-from events.parsers import generic, linux_auth, sensor, web_access, windows
+from events.parsers import firewall, generic, linux_auth, sensor, web_access, windows
 
 Parser = Callable[[str, str | None], dict[str, Any] | None]
 
@@ -10,6 +10,7 @@ PARSERS: dict[str, Parser] = {
     "sensor": sensor.parse,
     "windows_security": windows.parse,
     "sysmon": windows.parse,
+    "firewall": firewall.parse,
     "web_access": web_access.parse,
 }
 

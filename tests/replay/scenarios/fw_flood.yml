@@ -1,0 +1,7 @@
+format: mixed
+name: fw_flood
+description: "One source has high volume blocked traffic to three ports."
+log: fw_flood.jsonl
+expect_alerts:
+  - rule_id: FW-002
+    group_key: "src_ip=198.51.100.78"

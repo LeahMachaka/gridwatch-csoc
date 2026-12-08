@@ -1,0 +1,5 @@
+format: mixed
+name: win_benign
+description: "Service and system logons, isolated failures, benign processes, and filtered event IDs."
+log: win_benign.jsonl
+expect_alerts: []

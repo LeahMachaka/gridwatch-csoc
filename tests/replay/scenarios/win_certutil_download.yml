@@ -1,0 +1,7 @@
+format: mixed
+name: win_certutil_download
+description: "A certutil process uses URL cache to retrieve a file."
+log: win_certutil_download.jsonl
+expect_alerts:
+  - rule_id: WIN-009
+    group_key: "host_or_device=WIN-LAB01,user=bob"

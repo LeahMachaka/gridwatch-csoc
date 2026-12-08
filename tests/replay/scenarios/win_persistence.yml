@@ -1,0 +1,9 @@
+format: mixed
+name: win_persistence
+description: "A new account is created and added to local Administrators."
+log: win_persistence.jsonl
+expect_alerts:
+  - rule_id: WIN-006
+    group_key: "host_or_device=WIN-LAB01,user=svc_backup"
+  - rule_id: WIN-007
+    group_key: "host_or_device=WIN-LAB01,user=labadmin"

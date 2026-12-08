@@ -1,0 +1,7 @@
+format: mixed
+name: win_scheduled_task
+description: "A scheduled task is created by an administrator."
+log: win_scheduled_task.jsonl
+expect_alerts:
+  - rule_id: WIN-005
+    group_key: "host_or_device=WIN-LAB01,user=labadmin"

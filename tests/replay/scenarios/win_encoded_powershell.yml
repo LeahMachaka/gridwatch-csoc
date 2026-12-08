@@ -1,0 +1,7 @@
+format: mixed
+name: win_encoded_powershell
+description: "A process starts PowerShell with an encoded command."
+log: win_encoded_powershell.jsonl
+expect_alerts:
+  - rule_id: WIN-008
+    group_key: "host_or_device=WIN-LAB01,user=labuser"

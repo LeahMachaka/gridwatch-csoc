@@ -1,0 +1,29 @@
+id: FW-001
+title: Port scan
+description: Detects blocked traffic from one source address targeting at least fifteen distinct destination ports within one minute.
+severity: medium
+enabled: true
+attack:
+  technique_id: T1046
+  tactic: Discovery
+  name: Network Service Discovery
+source_types:
+  - firewall
+type: threshold
+match:
+  action: blocked
+group_by:
+  - src_ip
+threshold:
+  count: 15
+  window: 1m
+  distinct: extra.dst_port
+suppress: 15m
+tags:
+  - network
+  - discovery
+false_positives: An authorized network inventory or vulnerability scanner may probe multiple blocked ports from one address.
+recommendations:
+  - Verify whether the source is an approved scanner or monitoring system.
+  - Review destination hosts and ports for follow-on allowed traffic.
+  - Block or investigate the source if the scan was not authorized.

@@ -1,0 +1,7 @@
+format: mixed
+name: win_spraying
+description: "Seven distinct accounts have one failed logon each from one address."
+log: win_spraying.jsonl
+expect_alerts:
+  - rule_id: WIN-002
+    group_key: "src_ip=203.0.113.61"

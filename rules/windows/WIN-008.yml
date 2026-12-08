@@ -1,0 +1,30 @@
+id: WIN-008
+title: Encoded PowerShell command
+description: Detects PowerShell commands using -e, -enc, or -encodedcommand followed by at least 20 base64 characters. Abbreviated parameter forms other than -e and -enc are not covered.
+severity: high
+enabled: true
+attack:
+  technique_id: T1059.001
+  tactic: Execution
+  name: PowerShell
+source_types:
+  - sysmon
+type: match
+match:
+  action: process_create
+  extra.image:
+    iregex: '(?:^|[\\/])powershell(?:_ise)?\.exe$'
+  extra.command_line:
+    iregex: '(?:^|\s)-(?:e|enc|encodedcommand)\s+[A-Za-z0-9+/]{20,}={0,2}(?:\s|$)'
+group_by:
+  - host_or_device
+  - user
+suppress: 10m
+tags:
+  - windows
+  - powershell
+false_positives: An approved administrative script may use an encoded PowerShell command for deployment or automation.
+recommendations:
+  - Decode and review the command content in a controlled environment.
+  - Verify the initiating user, parent process, and host activity.
+  - Investigate related network and file activity from the process.
