@@ -6,6 +6,7 @@ from events.models import (
     Case,
     CaseActivity,
     CaseNote,
+    Device,
     Event,
     Source,
 )
@@ -16,6 +17,31 @@ class SourceAdmin(admin.ModelAdmin):
     list_display = ("name", "source_type", "is_active", "last_seen", "created_at")
     list_filter = ("source_type", "is_active")
     search_fields = ("name",)
+
+
+@admin.register(Device)
+class DeviceAdmin(admin.ModelAdmin):
+    list_display = (
+        "device_id",
+        "name",
+        "site",
+        "device_type",
+        "status",
+        "is_active",
+        "last_seen",
+    )
+    list_filter = ("device_type", "status", "is_active", "site")
+    search_fields = ("device_id", "name", "gateway_host", "site", "location")
+    readonly_fields = (
+        "status",
+        "silent_since",
+        "last_seen",
+        "last_boot",
+        "last_seq",
+        "last_battery_pct",
+        "last_rssi",
+        "created_at",
+    )
 
 
 @admin.register(Event)

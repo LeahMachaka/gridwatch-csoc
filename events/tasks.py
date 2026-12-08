@@ -49,6 +49,9 @@ def process_raw_events(source_id: int, records: list[dict]) -> None:
             **generic.parse(raw, record_host),
             **parsed,
         }
+        meta = record.get("meta")
+        if not isinstance(meta, dict):
+            meta = {}
 
         timestamp = record.get("timestamp")
         record_time = (
@@ -79,6 +82,7 @@ def process_raw_events(source_id: int, records: list[dict]) -> None:
                 extra={
                     **values.get("extra", {}),
                     **record.get("extra", {}),
+                    **meta,
                 },
             )
         )

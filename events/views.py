@@ -2,9 +2,10 @@ import ipaddress
 import json
 from datetime import datetime, time, timedelta
 
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import get_user_model
-from django.core.exceptions import ValidationError
+from django.core.exceptions import RequestDataTooBig, ValidationError
 from django.db.models import Count, Q
 from django.db.models.functions import TruncDate
 from django.http import HttpResponse
@@ -13,6 +14,7 @@ from django.utils import timezone
 from django.utils.dateparse import parse_date
 from django.views import View
 from django.views.generic import DetailView, ListView
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -43,10 +45,11 @@ from events.forms import (
 )
 from events.ingest import enqueue_raw_events
 from events.mixins import RolePermissionMixin
-from events.models import Alert, AuditLog, Case, Event, Source
+from events.models import Alert, AuditLog, Case, Device, Event, Source, SourceType
 from events.permissions import IsIngestSource
 from events.reports import build_report_data, build_report_pdf
 from events.serializers import BatchSerializer
+from events.sensors import process_sensor_message, validate_sensor_payload
 from events.triage import assign_alert, change_alert_status
 
 
@@ -732,6 +735,9 @@ class IngestView(APIView):
     permission_classes = [IsIngestSource]
 
     def post(self, request):
+        if request.auth.source_type == SourceType.SENSOR:
+            raise PermissionDenied()
+
         payload = (
             {"events": request.data}
             if isinstance(request.data, list)
@@ -743,3 +749,55 @@ class IngestView(APIView):
         records = serializer.validated_data["events"]
         enqueue_raw_events(request.auth, records)
         return Response({"accepted": len(records)}, status=202)
+
+
+class SensorIngestView(APIView):
+    authentication_classes = [SourceTokenAuthentication]
+    permission_classes = [IsIngestSource]
+
+    def post(self, request):
+        content_length = request.META.get("CONTENT_LENGTH")
+        if content_length:
+            try:
+                if int(content_length) > settings.SENSOR_MAX_BODY_BYTES:
+                    return Response(
+                        {"detail": "Request body too large."},
+                        status=413,
+                    )
+            except ValueError:
+                pass
+
+        try:
+            body = request.body
+        except RequestDataTooBig:
+            return Response({"detail": "Request body too large."}, status=413)
+        if len(body) > settings.SENSOR_MAX_BODY_BYTES:
+            return Response({"detail": "Request body too large."}, status=413)
+
+        try:
+            raw_text = body.decode("utf-8")
+            data = json.loads(raw_text)
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            return Response({"detail": "Invalid JSON."}, status=400)
+
+        try:
+            payload = validate_sensor_payload(data)
+        except ValidationError as exc:
+            detail = (
+                exc.message_dict
+                if hasattr(exc, "message_dict")
+                else exc.messages
+            )
+            return Response(detail, status=400)
+
+        source = request.auth
+        if source.source_type != SourceType.SENSOR:
+            raise PermissionDenied()
+        device = Device.objects.filter(source=source, is_active=True).first()
+        if device is None:
+            raise PermissionDenied()
+        if payload["device_id"] != device.device_id:
+            raise PermissionDenied()
+
+        process_sensor_message(source, raw_text, payload, timezone.now())
+        return Response({"accepted": 1}, status=202)

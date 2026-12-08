@@ -1,12 +1,13 @@
 from collections.abc import Callable
 from typing import Any
 
-from events.parsers import generic, linux_auth, web_access
+from events.parsers import generic, linux_auth, sensor, web_access
 
 Parser = Callable[[str, str | None], dict[str, Any] | None]
 
 PARSERS: dict[str, Parser] = {
     "linux_auth": linux_auth.parse,
+    "sensor": sensor.parse,
     "web_access": web_access.parse,
 }
 

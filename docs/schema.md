@@ -9,15 +9,15 @@ Every log source is parsed into this one schema so that detection rules and sear
 | `domain` | string | Yes | Event domain. Allowed values: `it`, `physical`. | `it` |
 | `source_type` | string | Yes | Source format or collector type. Allowed values: `linux_auth`, `web_access`, `windows_security`, `sysmon`, `firewall`, `sensor`. | `linux_auth` |
 | `host_or_device` | string | Yes | Name or identifier of the originating host or device. | `server-01` |
-| `category` | string | Yes | Broad event category. Allowed values: `authentication`, `web`, `process`, `network`, `device_health`, `tamper`, `system`. | `authentication` |
-| `action` | string | Yes | Specific event action. | `login_failed` |
+| `category` | string | Yes | Broad event category. Allowed values: `authentication`, `web`, `process`, `network`, `device_health`, `device_activity`, `tamper`, `system`. | `authentication` |
+| `action` | string | Yes | Specific event action. Sensor actions include `heartbeat`, `boot`, `tilt`, `motion`, and `tamper`. | `login_failed` |
 | `outcome` | string | Yes | Result of the action. Allowed values: `success`, `failure`, `unknown`. | `failure` |
 | `user` | string | No | User associated with the event. | `admin` |
 | `src_ip` | IP address | No | Source IP address, when available. | `192.0.2.10` |
 | `dst_ip` | IP address | No | Destination IP address, when available. | `192.0.2.20` |
 | `severity` | integer from 0 to 10 | Yes | Normalised severity, from lowest (`0`) to highest (`10`). | `5` |
 | `raw` | string | Yes | Original source text, stored untouched. | `Failed password for admin from 192.0.2.10 port 54321 ssh2` |
-| `extra` | JSON object | Yes | Source-specific fields that do not have a common schema field. | `{"port": 54321}` |
+| `extra` | JSON object | Yes | Source-specific fields that do not have a common schema field. Sensor extras include `type`, `boot`, `seq`, `readings`, `battery_pct`, `rssi`, and `fw`, plus trusted device metadata. | `{"port": 54321}` |
 
 ## Design rules
 
