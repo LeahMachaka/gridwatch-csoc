@@ -7,6 +7,7 @@ from django.utils import timezone
 
 from events.detection.alerts import persist_detection
 from events.detection.engine import DetectionEngine, reset_engine
+from events.detection.rules import load_rules
 from events.models import Alert, Event, Source, SourceType
 from events.tasks import evaluate_events, process_raw_events
 from tests.detection.utils import build_rule, timestamp
@@ -159,6 +160,94 @@ def test_process_raw_events_evaluates_and_persists_alert(
     assert alert.event_count == 2
     assert alert.events.count() == 2
     reset_engine()
+
+
+@pytest.mark.django_db
+def test_cross_source_sequence_alert_links_sensor_and_server_events(
+    tmp_path,
+    monkeypatch,
+):
+    rule_data = {
+        "id": "CROSS-ALERT-001",
+        "title": "Tamper followed by gateway login",
+        "description": "Correlates a device tamper with a gateway login.",
+        "severity": "high",
+        "source_types": ["sensor", "linux_auth"],
+        "type": "sequence",
+        "group_names": ["gateway"],
+        "window": "5m",
+        "steps": [
+            {
+                "name": "tamper",
+                "count": 1,
+                "match": {"action": "tamper"},
+                "group_by": "extra.gateway_host",
+                "source_types": ["sensor"],
+            },
+            {
+                "name": "login",
+                "match": {"action": "login_success"},
+                "group_by": "host_or_device",
+                "source_types": ["linux_auth"],
+            },
+        ],
+        "false_positives": "Expected test events.",
+    }
+    (tmp_path / "cross-source.yml").write_text(
+        yaml.safe_dump(rule_data),
+        encoding="utf-8",
+    )
+    rule = load_rules(tmp_path)[0]
+    sensor_source = Source.objects.create(
+        name="cross-source-sensor",
+        source_type=SourceType.SENSOR,
+        token_hash="c" * 64,
+    )
+    server_source = Source.objects.create(
+        name="cross-source-server",
+        source_type=SourceType.LINUX_AUTH,
+        token_hash="d" * 64,
+    )
+    tamper = Event.objects.create(
+        event_time=timestamp(100),
+        domain=Event.Domain.PHYSICAL,
+        source=sensor_source,
+        source_type=SourceType.SENSOR,
+        host_or_device="sensor-01",
+        category="tamper",
+        action="tamper",
+        outcome=Event.Outcome.UNKNOWN,
+        raw="tamper",
+        extra={"gateway_host": "gw-a"},
+    )
+    login = Event.objects.create(
+        event_time=timestamp(101),
+        domain=Event.Domain.IT,
+        source=server_source,
+        source_type=SourceType.LINUX_AUTH,
+        host_or_device="gw-a",
+        category="authentication",
+        action="login_success",
+        outcome=Event.Outcome.SUCCESS,
+        raw="login success",
+        extra={},
+    )
+    monkeypatch.setattr("events.notifications.notify_alert.delay", lambda pk: None)
+    engine = DetectionEngine([rule])
+    engine.evaluate(tamper)
+    detection = engine.evaluate(login)[0]
+
+    alert = persist_detection(detection)
+
+    assert alert.group_key == "gateway=gw-a"
+    assert set(alert.events.values_list("pk", flat=True)) == {
+        tamper.pk,
+        login.pk,
+    }
+    assert set(alert.events.values_list("source_type", flat=True)) == {
+        SourceType.SENSOR,
+        SourceType.LINUX_AUTH,
+    }
 
 
 @pytest.mark.django_db

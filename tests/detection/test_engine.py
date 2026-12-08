@@ -1,7 +1,43 @@
+import yaml
 from django.test import override_settings
 
 from events.detection.engine import DetectionEngine
+from events.detection.rules import load_rules
 from tests.detection.utils import build_rule, make_event, timestamp
+
+
+def build_cross_source_sequence_rule(directory, *, window="5m"):
+    rule = {
+        "id": "CROSS-001",
+        "title": "Tamper followed by gateway login",
+        "description": "Correlates a device tamper with a gateway login.",
+        "severity": "high",
+        "source_types": ["sensor", "linux_auth"],
+        "type": "sequence",
+        "group_names": ["gateway"],
+        "window": window,
+        "steps": [
+            {
+                "name": "tamper",
+                "count": 1,
+                "match": {"action": "tamper"},
+                "group_by": "extra.gateway_host",
+                "source_types": ["sensor"],
+            },
+            {
+                "name": "login",
+                "match": {"action": "login_success"},
+                "group_by": "host_or_device",
+                "source_types": ["linux_auth"],
+            },
+        ],
+        "false_positives": "Expected test events.",
+    }
+    (directory / "cross-source.yml").write_text(
+        yaml.safe_dump(rule),
+        encoding="utf-8",
+    )
+    return load_rules(directory)[0]
 
 
 def test_match_rule_fires_and_ungrouped_events_get_unique_keys(tmp_path):
@@ -174,3 +210,126 @@ def test_sequence_window_expires_first_step_events(tmp_path):
 
     engine.evaluate(make_event(1, timestamp(100)))
     assert engine.evaluate(make_event(2, timestamp(106), action="login_success")) == []
+
+
+def test_sequence_links_different_source_fields_with_named_group_key(tmp_path):
+    rule = build_cross_source_sequence_rule(tmp_path)
+    engine = DetectionEngine([rule])
+    tamper = make_event(
+        1,
+        timestamp(100),
+        action="tamper",
+        source_type="sensor",
+        host_or_device="sensor-01",
+        extra={"gateway_host": "gw-a"},
+    )
+    login = make_event(
+        2,
+        timestamp(101),
+        action="login_success",
+        source_type="linux_auth",
+        host_or_device="gw-a",
+    )
+
+    assert engine.evaluate(tamper) == []
+    detections = engine.evaluate(login)
+
+    assert len(detections) == 1
+    assert detections[0].group_key == "gateway=gw-a"
+    assert detections[0].evidence_event_ids == (1, 2)
+
+
+def test_sequence_does_not_link_different_gateway_values(tmp_path):
+    rule = build_cross_source_sequence_rule(tmp_path)
+    engine = DetectionEngine([rule])
+    engine.evaluate(
+        make_event(
+            1,
+            timestamp(100),
+            action="tamper",
+            source_type="sensor",
+            extra={"gateway_host": "gw-a"},
+        )
+    )
+
+    assert engine.evaluate(
+        make_event(
+            2,
+            timestamp(101),
+            action="login_success",
+            source_type="linux_auth",
+            host_or_device="gw-b",
+        )
+    ) == []
+
+
+def test_sequence_does_not_fire_when_events_are_reversed(tmp_path):
+    rule = build_cross_source_sequence_rule(tmp_path)
+    engine = DetectionEngine([rule])
+
+    assert engine.evaluate(
+        make_event(
+            1,
+            timestamp(100),
+            action="login_success",
+            source_type="linux_auth",
+            host_or_device="gw-a",
+        )
+    ) == []
+    assert engine.evaluate(
+        make_event(
+            2,
+            timestamp(101),
+            action="tamper",
+            source_type="sensor",
+            extra={"gateway_host": "gw-a"},
+        )
+    ) == []
+
+
+def test_cross_source_sequence_expires_by_event_time(tmp_path):
+    rule = build_cross_source_sequence_rule(tmp_path, window="5s")
+    engine = DetectionEngine([rule])
+    engine.evaluate(
+        make_event(
+            1,
+            timestamp(100),
+            action="tamper",
+            source_type="sensor",
+            extra={"gateway_host": "gw-a"},
+        )
+    )
+
+    assert engine.evaluate(
+        make_event(
+            2,
+            timestamp(106),
+            action="login_success",
+            source_type="linux_auth",
+            host_or_device="gw-a",
+        )
+    ) == []
+
+
+def test_sequence_step_source_types_filter_matching_events(tmp_path):
+    rule = build_cross_source_sequence_rule(tmp_path)
+    engine = DetectionEngine([rule])
+
+    assert engine.evaluate(
+        make_event(
+            1,
+            timestamp(100),
+            action="tamper",
+            source_type="linux_auth",
+            extra={"gateway_host": "gw-a"},
+        )
+    ) == []
+    assert engine.evaluate(
+        make_event(
+            2,
+            timestamp(101),
+            action="login_success",
+            source_type="sensor",
+            host_or_device="gw-a",
+        )
+    ) == []
