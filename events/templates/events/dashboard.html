@@ -27,6 +27,10 @@
     <h2>Events ingested, last 24 hours</h2>
     <p>{{ summary.events_last_24_hours }}</p>
   </article>
+  <article class="dashboard-card">
+    <h2>Silent devices</h2>
+    <p><a href="{% url 'device-list' %}">{{ summary.silent_devices }}</a></p>
+  </article>
 </section>
 
 <section class="dashboard-panel">

@@ -1,5 +1,5 @@
 import ipaddress
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from io import StringIO
 from pathlib import Path
 from types import SimpleNamespace
@@ -7,8 +7,10 @@ from unittest.mock import Mock
 
 import pytest
 from django.core.management import call_command
+from django.core.management.base import CommandError
+from django.utils import timezone as django_timezone
 
-from events.models import Alert, Case, Event, Source, SourceType
+from events.models import Alert, Case, Device, Event, Source, SourceType
 
 REPLAY_LOG_DIR = Path(__file__).parent / "replay" / "logs"
 GENERATED_LOGS = (
@@ -114,20 +116,40 @@ def test_seed_demo_creates_expected_demo_alerts_and_marks_events(
 def test_seed_demo_reset_removes_only_demo_data(
     sqlite_advisory_lock_stub,
 ):
-    call_command("seed_demo", days=1, stdout=StringIO())
+    call_command("seed_demo", with_sensors=True, days=1, stdout=StringIO())
     old_demo_event_ids = set(
-        Event.objects.filter(source__name__in=["demo-linux", "demo-web"]).values_list(
-            "pk",
-            flat=True,
-        )
+        Event.objects.filter(
+            source__name__in=[
+                "demo-linux",
+                "demo-web",
+                "device:demo-node-01",
+                "device:demo-node-02",
+                "device:demo-node-03",
+            ]
+        ).values_list("pk", flat=True)
     )
     old_demo_alert_ids = set(
         Alert.objects.filter(
-            events__source__name__in=["demo-linux", "demo-web"]
+            events__source__name__in=[
+                "demo-linux",
+                "demo-web",
+                "device:demo-node-01",
+                "device:demo-node-02",
+                "device:demo-node-03",
+            ]
         ).values_list("pk", flat=True)
     )
     demo_source = Source.objects.get(name="demo-linux")
     demo_alert = Alert.objects.filter(events__source=demo_source).first()
+    old_sensor_devices = {
+        device.device_id: device.pk
+        for device in Device.objects.filter(device_id__startswith="demo-node-")
+    }
+    old_sensor_source_ids = set(
+        Source.objects.filter(name__startswith="device:demo-node-").values_list(
+            "pk", flat=True
+        )
+    )
     demo_case = Case.objects.create(
         title="Demo linked case",
         severity=Alert.Severity.HIGH,
@@ -172,17 +194,35 @@ def test_seed_demo_reset_removes_only_demo_data(
         severity=Alert.Severity.MEDIUM,
     )
 
-    call_command("seed_demo", reset=True, yes=True, days=1, stdout=StringIO())
+    call_command(
+        "seed_demo",
+        reset=True,
+        yes=True,
+        with_sensors=True,
+        days=1,
+        stdout=StringIO(),
+    )
 
     new_demo_event_ids = set(
-        Event.objects.filter(source__name__in=["demo-linux", "demo-web"]).values_list(
-            "pk",
-            flat=True,
-        )
+        Event.objects.filter(
+            source__name__in=[
+                "demo-linux",
+                "demo-web",
+                "device:demo-node-01",
+                "device:demo-node-02",
+                "device:demo-node-03",
+            ]
+        ).values_list("pk", flat=True)
     )
     new_demo_alert_ids = set(
         Alert.objects.filter(
-            events__source__name__in=["demo-linux", "demo-web"]
+            events__source__name__in=[
+                "demo-linux",
+                "demo-web",
+                "device:demo-node-01",
+                "device:demo-node-02",
+                "device:demo-node-03",
+            ]
         ).values_list("pk", flat=True)
     )
     assert new_demo_event_ids
@@ -195,3 +235,175 @@ def test_seed_demo_reset_removes_only_demo_data(
     assert Event.objects.filter(pk=external_event.pk).exists()
     assert Alert.objects.filter(pk=external_alert.pk).exists()
     assert Source.objects.filter(pk=external_source.pk).exists()
+    for device in Device.objects.filter(device_id__in=old_sensor_devices):
+        assert device.pk != old_sensor_devices[device.device_id]
+    assert old_sensor_source_ids.isdisjoint(
+        Source.objects.filter(name__startswith="device:demo-node-").values_list(
+            "pk", flat=True
+        )
+    )
+
+
+@pytest.mark.django_db
+def test_seed_demo_with_sensors_creates_marked_physical_alerts_and_no_notifications(
+    sqlite_advisory_lock_stub,
+    monkeypatch,
+):
+    notify = Mock()
+    monkeypatch.setattr("events.notifications.notify_alert.delay", notify)
+    monkeypatch.setattr(
+        "events.management.commands.seed_demo.secrets.token_urlsafe",
+        lambda size: "DEMO_SECRET_TOKEN",
+    )
+    output = StringIO()
+    seed_started_at = django_timezone.now()
+
+    call_command("seed_demo", with_sensors=True, stdout=output)
+
+    expected_rules = {"PHY-001", "PHY-002", "PHY-003", "PHY-005", "XDM-001"}
+    assert expected_rules <= set(Alert.objects.values_list("rule_id", flat=True))
+    devices = list(
+        Device.objects.filter(device_id__startswith="demo-node-").order_by("device_id")
+    )
+    assert [device.device_id for device in devices] == [
+        "demo-node-01",
+        "demo-node-02",
+        "demo-node-03",
+    ]
+    for device in devices:
+        assert device.site == "Demo Site"
+        assert device.location == "Demo Rack"
+        assert device.device_type == Device.DeviceType.TILT_MOTION
+        assert device.gateway_host == "NetworkSec-Lab"
+        assert device.heartbeat_interval_seconds == 60
+        assert device.baseline == {"tilt_deg": {"min": -10, "max": 15}}
+        assert device.source.source_type == SourceType.SENSOR
+
+    sensor_events = list(
+        Event.objects.filter(source__device__in=devices).order_by("event_time", "pk")
+    )
+    assert sensor_events
+    assert all(event.extra.get("demo") is True for event in sensor_events)
+    assert all(
+        seed_started_at - timedelta(hours=72, seconds=5)
+        <= event.event_time
+        <= django_timezone.now()
+        and event.host_or_device.startswith("demo-node-")
+        for event in sensor_events
+    )
+    assert min(event.event_time for event in sensor_events) <= (
+        seed_started_at - timedelta(hours=60)
+    )
+    assert max(event.event_time for event in sensor_events) >= (
+        seed_started_at - timedelta(hours=12)
+    )
+    node_two_events = [
+        event for event in sensor_events if event.host_or_device == "demo-node-02"
+    ]
+    assert any(event.extra.get("seq_anomaly") == "replay" for event in node_two_events)
+    assert any(event.extra.get("seq_anomaly") == "gap" for event in node_two_events)
+    assert any(
+        event.action == "heartbeat_missed"
+        and event.host_or_device == "demo-node-03"
+        for event in sensor_events
+    )
+    node_one_tamper_times = sorted(
+        event.event_time
+        for event in sensor_events
+        if event.host_or_device == "demo-node-01" and event.action == "tamper"
+    )
+    assert len(node_one_tamper_times) == 4
+    assert node_one_tamper_times[2] - node_one_tamper_times[0] == timedelta(
+        minutes=4
+    )
+    login_event = Event.objects.get(
+        source__name="demo-linux",
+        user="demouser",
+        action="login_success",
+    )
+    assert login_event.event_time - node_one_tamper_times[-1] == timedelta(
+        minutes=4
+    )
+
+    documentation_networks = (
+        ipaddress.ip_network("203.0.113.0/24"),
+        ipaddress.ip_network("198.51.100.0/24"),
+    )
+    demo_events = Event.objects.filter(
+        source__name__in=[
+            "demo-linux",
+            "demo-web",
+            "device:demo-node-01",
+            "device:demo-node-02",
+            "device:demo-node-03",
+        ]
+    )
+    for address in demo_events.exclude(src_ip__isnull=True).values_list(
+        "src_ip", flat=True
+    ):
+        assert any(
+            ipaddress.ip_address(address) in network
+            for network in documentation_networks
+        )
+    for address in demo_events.exclude(dst_ip__isnull=True).values_list(
+        "dst_ip", flat=True
+    ):
+        assert any(
+            ipaddress.ip_address(address) in network
+            for network in documentation_networks
+        )
+
+    assert "DEMO_SECRET_TOKEN" not in output.getvalue()
+    assert "token" not in output.getvalue().lower()
+    assert not notify.called
+
+
+@pytest.mark.django_db
+def test_seed_demo_with_sensors_is_idempotent_and_does_not_print_tokens(
+    sqlite_advisory_lock_stub,
+):
+    first_output = StringIO()
+    call_command("seed_demo", with_sensors=True, stdout=first_output)
+    source_ids = list(
+        Source.objects.filter(name__startswith="device:demo-node-").values_list(
+            "pk", flat=True
+        )
+    )
+    first_event_count = Event.objects.filter(source_id__in=source_ids).count()
+    total_event_count = Event.objects.count()
+    total_alert_count = Alert.objects.count()
+    first_alerts = list(
+        Alert.objects.filter(events__source_id__in=source_ids)
+        .distinct()
+        .order_by("rule_id", "group_key")
+        .values_list("rule_id", "group_key", "event_count")
+    )
+    second_output = StringIO()
+
+    call_command("seed_demo", with_sensors=True, stdout=second_output)
+
+    assert Device.objects.filter(device_id__startswith="demo-node-").count() == 3
+    assert Event.objects.filter(source_id__in=source_ids).count() == first_event_count
+    assert Event.objects.count() == total_event_count
+    assert Alert.objects.count() == total_alert_count
+    assert list(
+        Alert.objects.filter(events__source_id__in=source_ids)
+        .distinct()
+        .order_by("rule_id", "group_key")
+        .values_list("rule_id", "group_key", "event_count")
+    ) == first_alerts
+    assert "Token:" not in first_output.getvalue()
+    assert "Token:" not in second_output.getvalue()
+
+
+@pytest.mark.django_db
+def test_seed_demo_reset_requires_confirmation(monkeypatch, sqlite_advisory_lock_stub):
+    call_command("seed_demo", with_sensors=True, stdout=StringIO())
+    event_count = Event.objects.count()
+    monkeypatch.setattr("builtins.input", lambda prompt: "n")
+
+    with pytest.raises(CommandError, match="cancelled"):
+        call_command("seed_demo", reset=True, with_sensors=True, stdout=StringIO())
+
+    assert Event.objects.count() == event_count
+    assert Device.objects.filter(device_id__startswith="demo-node-").count() == 3

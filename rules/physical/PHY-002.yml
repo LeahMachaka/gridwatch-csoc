@@ -1,0 +1,19 @@
+id: PHY-002
+title: Tamper event detected
+description: Detects a sensor-reported tamper event that may indicate unauthorised physical access.
+severity: medium
+enabled: true
+source_types:
+  - sensor
+type: match
+match:
+  action: tamper
+group_by: host_or_device
+suppress: 5m
+tags:
+  - physical
+false_positives: An authorised technician may open or move the device during inspection or repair.
+recommendations:
+  - Confirm whether maintenance was scheduled.
+  - Inspect the device enclosure and mounting.
+  - Review nearby physical activity and related events.

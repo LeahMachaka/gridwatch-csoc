@@ -25,6 +25,7 @@ _RULE_KEYS = {
     "type",
     "match",
     "group_by",
+    "group_names",
     "threshold",
     "steps",
     "window",
@@ -58,6 +59,8 @@ class SequenceStep:
     name: str
     match: EventMatcher
     count: int | None = None
+    group_by: tuple[str, ...] | None = None
+    source_types: tuple[str, ...] | None = None
 
 
 @dataclass(frozen=True)
@@ -72,6 +75,7 @@ class DetectionRule:
     type: str
     match: EventMatcher | None
     group_by: tuple[str, ...] | None
+    group_names: tuple[str, ...] | None
     threshold: ThresholdConfig | None
     steps: tuple[SequenceStep, ...]
     window_seconds: int | None
@@ -157,7 +161,10 @@ def _validate_attack(value: Any) -> AttackMapping:
     )
 
 
-def _validate_sequence_steps(value: Any) -> tuple[SequenceStep, ...]:
+def _validate_sequence_steps(
+    value: Any,
+    rule_source_types: tuple[str, ...],
+) -> tuple[SequenceStep, ...]:
     if not isinstance(value, list) or len(value) != 2:
         raise _error("steps", "must contain exactly two steps.")
 
@@ -166,21 +173,65 @@ def _validate_sequence_steps(value: Any) -> tuple[SequenceStep, ...]:
         location = f"steps[{index}]"
         if not isinstance(step, Mapping):
             raise _error(location, "must be a mapping.")
-        expected_keys = {"name", "match", "count"} if index == 0 else {"name", "match"}
-        if set(step) != expected_keys:
-            if index == 0:
-                raise _error(location, "must contain name, match, and count.")
-            raise _error(location, "must contain name and match.")
+        expected_keys = {"name", "match"}
+        if index == 0:
+            expected_keys.add("count")
+        allowed_keys = expected_keys | {"group_by", "source_types"}
+        unknown_keys = set(step) - allowed_keys
+        if unknown_keys:
+            key = sorted(str(item) for item in unknown_keys)[0]
+            raise _error(f"{location}.{key}", "unknown step field.")
+        missing_keys = expected_keys - set(step)
+        if missing_keys:
+            key = sorted(missing_keys)[0]
+            raise _error(f"{location}.{key}", "is required.")
+
         count = (
             _positive_integer(step["count"], f"{location}.count")
             if index == 0
             else None
         )
+        group_by = (
+            _field_paths(step["group_by"], f"{location}.group_by")
+            if "group_by" in step
+            else None
+        )
+        step_source_types = None
+        if "source_types" in step:
+            values = step["source_types"]
+            if not isinstance(values, list) or not values:
+                raise _error(
+                    f"{location}.source_types",
+                    "must be a non-empty list.",
+                )
+            valid_source_types = {value for value, _ in SourceType.choices}
+            if any(
+                not isinstance(item, str) or item not in valid_source_types
+                for item in values
+            ):
+                raise _error(
+                    f"{location}.source_types",
+                    "contains an unknown source type.",
+                )
+            if len(set(values)) != len(values):
+                raise _error(
+                    f"{location}.source_types",
+                    "must not contain duplicate source types.",
+                )
+            if not set(values).issubset(rule_source_types):
+                raise _error(
+                    f"{location}.source_types",
+                    "must be a subset of the rule source_types.",
+                )
+            step_source_types = tuple(values)
+
         steps.append(
             SequenceStep(
                 name=_text(step["name"], f"{location}.name"),
                 match=_compile_rule_match(step["match"], f"{location}.match"),
                 count=count,
+                group_by=group_by,
+                source_types=step_source_types,
             )
         )
     if steps[0].name == steps[1].name:
@@ -240,8 +291,9 @@ def _validate_rule(data: Any) -> DetectionRule:
     group_by = (
         _field_paths(data["group_by"], "group_by") if "group_by" in data else None
     )
-    if rule_type in {"threshold", "sequence"} and group_by is None:
-        raise _error("group_by", f"is required for {rule_type} rules.")
+    if rule_type == "threshold" and group_by is None:
+        raise _error("group_by", "is required for threshold rules.")
+    group_names = None
 
     match = None
     if rule_type in {"match", "threshold"}:
@@ -280,12 +332,54 @@ def _validate_rule(data: Any) -> DetectionRule:
     if rule_type == "sequence":
         if "steps" not in data:
             raise _error("steps", "is required for sequence rules.")
-        steps = _validate_sequence_steps(data["steps"])
+        steps = _validate_sequence_steps(data["steps"], tuple(source_types))
+        step_groupings = [step.group_by for step in steps]
+        has_step_grouping = any(grouping is not None for grouping in step_groupings)
+        if has_step_grouping:
+            if any(grouping is None for grouping in step_groupings):
+                raise _error(
+                    "steps.group_by",
+                    "every sequence step must define group_by when any step does.",
+                )
+            group_lengths = {len(grouping) for grouping in step_groupings}
+            if len(group_lengths) != 1:
+                raise _error(
+                    "steps.group_by",
+                    "all step group_by values must have the same number of paths.",
+                )
+            if "group_names" not in data:
+                raise _error(
+                    "group_names",
+                    "is required when sequence steps define group_by.",
+                )
+            names = data["group_names"]
+            if (
+                not isinstance(names, list)
+                or not names
+                or any(not isinstance(name, str) or not name.strip() for name in names)
+            ):
+                raise _error("group_names", "must be a list of non-empty labels.")
+            if len(names) != next(iter(group_lengths)):
+                raise _error(
+                    "group_names",
+                    "must have the same length as the step group_by values.",
+                )
+            group_names = tuple(names)
+        else:
+            if group_by is None:
+                raise _error("group_by", "is required for sequence rules.")
+            if "group_names" in data:
+                raise _error(
+                    "group_names",
+                    "is only used when sequence steps define group_by.",
+                )
         if "window" not in data:
             raise _error("window", "is required for sequence rules.")
         window_seconds = parse_duration(data["window"], "window")
-    elif "steps" in data or "window" in data:
+    elif "steps" in data or "window" in data or "group_names" in data:
         unexpected = "steps" if "steps" in data else "window"
+        if "group_names" in data and "steps" not in data and "window" not in data:
+            unexpected = "group_names"
         raise _error(unexpected, f"is not used by {rule_type} rules.")
 
     suppress_seconds = parse_duration(data.get("suppress", "10m"), "suppress")
@@ -319,6 +413,7 @@ def _validate_rule(data: Any) -> DetectionRule:
         type=rule_type,
         match=match,
         group_by=group_by,
+        group_names=group_names,
         threshold=threshold,
         steps=steps,
         window_seconds=window_seconds,

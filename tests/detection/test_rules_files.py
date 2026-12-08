@@ -1,4 +1,7 @@
+from io import StringIO
 from pathlib import Path
+
+from django.core.management import call_command
 
 from events.detection.rules import load_rules
 
@@ -44,7 +47,59 @@ def test_real_rules_load_and_have_expected_ids():
         "WEB-001",
         "WEB-002",
         "WEB-003",
+        "PHY-001",
+        "PHY-002",
+        "PHY-003",
+        "PHY-004",
+        "PHY-005",
+        "PHY-006",
+        "PHY-007",
+        "XDM-001",
     }
+
+
+def test_all_physical_rules_have_required_metadata_and_no_attack_mapping():
+    rules = {
+        rule.id: rule
+        for rule in load_rules(RULES_DIR)
+        if rule.id.startswith(("PHY-", "XDM-"))
+    }
+
+    assert len(rules) == 8
+    for rule in rules.values():
+        assert rule.description
+        assert rule.false_positives
+        assert 2 <= len(rule.recommendations) <= 4
+        assert "physical" in rule.tags
+        assert rule.attack is None
+
+
+def test_check_rules_lists_all_sixteen_rules():
+    output = StringIO()
+
+    call_command("check_rules", stdout=output)
+
+    rule_lines = output.getvalue().splitlines()[2:]
+    listed_ids = {line.split()[0] for line in rule_lines if line.strip()}
+    assert len(listed_ids) >= 16
+    assert {
+        "LNX-001",
+        "LNX-002",
+        "LNX-003",
+        "LNX-004",
+        "LNX-005",
+        "WEB-001",
+        "WEB-002",
+        "WEB-003",
+        "PHY-001",
+        "PHY-002",
+        "PHY-003",
+        "PHY-004",
+        "PHY-005",
+        "PHY-006",
+        "PHY-007",
+        "XDM-001",
+    }.issubset(listed_ids)
 
 
 def test_web_sql_injection_regex_positive_and_negative_examples():

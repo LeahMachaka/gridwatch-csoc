@@ -1,10 +1,12 @@
 import ipaddress
 import json
+import math
 from datetime import datetime, time, timedelta
 
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import get_user_model
-from django.core.exceptions import ValidationError
+from django.core.exceptions import RequestDataTooBig, ValidationError
 from django.db.models import Count, Q
 from django.db.models.functions import TruncDate
 from django.http import HttpResponse
@@ -13,6 +15,7 @@ from django.utils import timezone
 from django.utils.dateparse import parse_date
 from django.views import View
 from django.views.generic import DetailView, ListView
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -31,7 +34,7 @@ from events.cases import (
     create_case_from_alert,
     link_alert,
 )
-from events.dashboard_charts import render_bar_chart
+from events.dashboard_charts import render_bar_chart, render_sparkline
 from events.forms import (
     AlertAssignmentForm,
     AlertStatusForm,
@@ -43,9 +46,18 @@ from events.forms import (
 )
 from events.ingest import enqueue_raw_events
 from events.mixins import RolePermissionMixin
-from events.models import Alert, AuditLog, Case, Event, Source
+from events.models import (
+    Alert,
+    AuditLog,
+    Case,
+    Device,
+    Event,
+    Source,
+    SourceType,
+)
 from events.permissions import IsIngestSource
 from events.reports import build_report_data, build_report_pdf
+from events.sensors import process_sensor_message, validate_sensor_payload
 from events.serializers import BatchSerializer
 from events.triage import assign_alert, change_alert_status
 
@@ -178,6 +190,111 @@ class EventDetailView(RolePermissionMixin, DetailView):
         return context
 
 
+def _device_open_alerts(device):
+    return Alert.objects.filter(
+        status__in=[Alert.Status.NEW, Alert.Status.INVESTIGATING],
+        group_key__contains=f"host_or_device={device.device_id}",
+    )
+
+
+def _set_device_display_status(device):
+    device.display_status = (
+        "never reported"
+        if device.last_seen is None
+        else device.get_status_display().lower()
+    )
+
+
+def _is_numeric_reading(value):
+    return (
+        not isinstance(value, bool)
+        and isinstance(value, (int, float))
+        and (not isinstance(value, float) or math.isfinite(value))
+    )
+
+
+def _device_sparkline(device):
+    battery_values = []
+    tilt_values = []
+    heartbeats = Event.objects.filter(
+        source=device.source,
+        action="heartbeat",
+    ).order_by("-event_time", "-pk")[:50]
+
+    for event in heartbeats:
+        extra = event.extra if isinstance(event.extra, dict) else {}
+        battery = extra.get("battery_pct")
+        if _is_numeric_reading(battery):
+            battery_values.append(battery)
+
+        readings = extra.get("readings")
+        tilt = readings.get("tilt_deg") if isinstance(readings, dict) else None
+        if _is_numeric_reading(tilt):
+            tilt_values.append(tilt)
+
+    if battery_values:
+        return render_sparkline(
+            reversed(battery_values),
+            label=f"{device.device_id} battery percentage",
+        )
+    return render_sparkline(
+        reversed(tilt_values),
+        label=f"{device.device_id} tilt degrees",
+    )
+
+
+class DeviceListView(RolePermissionMixin, ListView):
+    required_permissions = ("events.view_device",)
+    model = Device
+    template_name = "events/device_list.html"
+    context_object_name = "devices"
+
+    def get_queryset(self):
+        devices = list(Device.objects.order_by("device_id"))
+        open_alert_group_keys = list(
+            Alert.objects.filter(
+                status__in=[Alert.Status.NEW, Alert.Status.INVESTIGATING]
+            ).values_list("group_key", flat=True)
+        )
+        for device in devices:
+            _set_device_display_status(device)
+            search_key = f"host_or_device={device.device_id}"
+            device.open_alert_count = sum(
+                search_key in group_key for group_key in open_alert_group_keys
+            )
+        return devices
+
+
+class DeviceDetailView(RolePermissionMixin, DetailView):
+    required_permissions = ("events.view_device",)
+    model = Device
+    template_name = "events/device_detail.html"
+    context_object_name = "device"
+    slug_field = "device_id"
+    slug_url_kwarg = "device_id"
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        device = self.object
+        _set_device_display_status(device)
+        context.update(
+            {
+                "open_alert_count": _device_open_alerts(device).count(),
+                "events": Event.objects.filter(
+                    source=device.source,
+                    host_or_device=device.device_id,
+                )
+                .order_by("-event_time", "-pk")[:50],
+                "alerts": Alert.objects.filter(
+                    group_key__contains=f"host_or_device={device.device_id}"
+                )
+                .order_by("-last_event_time", "-pk")[:10],
+                "sparkline_svg": _device_sparkline(device),
+            }
+        )
+        return context
+
+
 class DashboardView(RolePermissionMixin, View):
     required_permissions = ("events.view_alert",)
     template_name = "events/dashboard.html"
@@ -211,6 +328,9 @@ class DashboardView(RolePermissionMixin, View):
         )
         summary = {
             **alert_summary,
+            "silent_devices": Device.objects.filter(
+                status=Device.Status.SILENT,
+            ).count(),
             "open_cases": Case.objects.filter(
                 status__in=["open", "in_progress"]
             ).count(),
@@ -732,6 +852,9 @@ class IngestView(APIView):
     permission_classes = [IsIngestSource]
 
     def post(self, request):
+        if request.auth.source_type == SourceType.SENSOR:
+            raise PermissionDenied()
+
         payload = (
             {"events": request.data}
             if isinstance(request.data, list)
@@ -743,3 +866,55 @@ class IngestView(APIView):
         records = serializer.validated_data["events"]
         enqueue_raw_events(request.auth, records)
         return Response({"accepted": len(records)}, status=202)
+
+
+class SensorIngestView(APIView):
+    authentication_classes = [SourceTokenAuthentication]
+    permission_classes = [IsIngestSource]
+
+    def post(self, request):
+        content_length = request.META.get("CONTENT_LENGTH")
+        if content_length:
+            try:
+                if int(content_length) > settings.SENSOR_MAX_BODY_BYTES:
+                    return Response(
+                        {"detail": "Request body too large."},
+                        status=413,
+                    )
+            except ValueError:
+                pass
+
+        try:
+            body = request.body
+        except RequestDataTooBig:
+            return Response({"detail": "Request body too large."}, status=413)
+        if len(body) > settings.SENSOR_MAX_BODY_BYTES:
+            return Response({"detail": "Request body too large."}, status=413)
+
+        try:
+            raw_text = body.decode("utf-8")
+            data = json.loads(raw_text)
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            return Response({"detail": "Invalid JSON."}, status=400)
+
+        try:
+            payload = validate_sensor_payload(data)
+        except ValidationError as exc:
+            detail = (
+                exc.message_dict
+                if hasattr(exc, "message_dict")
+                else exc.messages
+            )
+            return Response(detail, status=400)
+
+        source = request.auth
+        if source.source_type != SourceType.SENSOR:
+            raise PermissionDenied()
+        device = Device.objects.filter(source=source, is_active=True).first()
+        if device is None:
+            raise PermissionDenied()
+        if payload["device_id"] != device.device_id:
+            raise PermissionDenied()
+
+        process_sensor_message(source, raw_text, payload, timezone.now())
+        return Response({"accepted": 1}, status=202)

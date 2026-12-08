@@ -33,6 +33,10 @@ class DetectionEngine:
         for rule in self.rules:
             if not rule.enabled or event.source_type not in rule.source_types:
                 continue
+            if rule.type == "sequence":
+                detections.extend(self._evaluate_sequence(rule, event))
+                continue
+
             group_key = self._group_key(rule, event)
             if group_key is None:
                 continue
@@ -44,20 +48,27 @@ class DetectionEngine:
                 detection = self._evaluate_threshold(rule, group_key, event)
                 if detection is not None:
                     detections.append(detection)
-            elif rule.type == "sequence":
-                detections.extend(self._evaluate_sequence(rule, group_key, event))
         return detections
 
     def _group_key(self, rule: DetectionRule, event: Any) -> str | None:
         if rule.group_by is None:
             event_id = getattr(event, "pk", None) or getattr(event, "id", None)
             return f"event={event_id if event_id is not None else id(event)}"
+        return self._group_key_for_fields(event, rule.group_by)
+
+    @staticmethod
+    def _group_key_for_fields(
+        event: Any,
+        fields: tuple[str, ...],
+        names: tuple[str, ...] | None = None,
+    ) -> str | None:
         values = []
-        for field_path in rule.group_by:
+        labels = names if names is not None else fields
+        for field_path, label in zip(fields, labels, strict=True):
             value = get_field(event, field_path)
             if value is None:
                 return None
-            values.append(f"{field_path}={value}")
+            values.append(f"{label}={value}")
         return ",".join(values)
 
     @staticmethod
@@ -166,29 +177,44 @@ class DetectionEngine:
             detail=detail,
         )
 
-    def _evaluate_sequence(
-        self,
-        rule: DetectionRule,
-        group_key: str,
-        event: Any,
-    ) -> list[Detection]:
+    def _evaluate_sequence(self, rule: DetectionRule, event: Any) -> list[Detection]:
         if len(rule.steps) != 2 or rule.window_seconds is None:
             return []
 
         score = self._event_score(event)
         cutoff = score - rule.window_seconds
-        first, second = rule.steps
-        first_key = self._base_key(rule, first.name, group_key)
         ttl = rule.window_seconds * 2
         detections = []
 
-        if first.match(event):
+        step_groups = []
+        for step in rule.steps:
+            allowed_sources = step.source_types or rule.source_types
+            if event.source_type not in allowed_sources:
+                step_groups.append(None)
+                continue
+
+            if step.group_by is None:
+                group_key = self._group_key(rule, event)
+            else:
+                group_key = self._group_key_for_fields(
+                    event,
+                    step.group_by,
+                    rule.group_names,
+                )
+            step_groups.append(group_key)
+            if group_key is None or not step.match(event):
+                continue
+
             event_id = self._event_id(event)
             if event_id is not None:
-                self.store.add(first_key, str(event_id), score, ttl)
-            self.store.trim(first_key, cutoff)
+                step_key = self._base_key(rule, step.name, group_key)
+                self.store.add(step_key, str(event_id), score, ttl)
+                self.store.trim(step_key, cutoff)
 
-        if second.match(event):
+        first, second = rule.steps
+        second_group_key = step_groups[1]
+        if second_group_key is not None and second.match(event):
+            first_key = self._base_key(rule, first.name, second_group_key)
             self.store.trim(first_key, cutoff)
             first_count = self.store.count(first_key)
             if first_count >= (first.count or 1):
@@ -203,13 +229,13 @@ class DetectionEngine:
                 detections.append(
                     self._detection(
                         rule,
-                        group_key,
+                        second_group_key,
                         event,
                         first_count + 1,
                         evidence_ids[:100],
                         detail=(
                             f"{first_count} {first.name} events followed by "
-                            f"{second.name} for {group_key}"
+                            f"{second.name} for {second_group_key}"
                         ),
                     )
                 )

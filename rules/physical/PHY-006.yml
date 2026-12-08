@@ -1,0 +1,22 @@
+id: PHY-006
+title: Repeated sensor message loss
+description: Detects at least three sequence gaps from one sensor within fifteen minutes.
+severity: medium
+enabled: true
+source_types:
+  - sensor
+type: threshold
+match:
+  extra.seq_anomaly: gap
+group_by: host_or_device
+threshold:
+  count: 3
+  window: 15m
+suppress: 30m
+tags:
+  - physical
+false_positives: Temporary wireless interference or a gateway outage may cause messages to arrive with sequence gaps.
+recommendations:
+  - Check device signal quality and gateway connectivity.
+  - Review the missing sequence ranges and event timestamps.
+  - Inspect the device network for recurring packet loss.

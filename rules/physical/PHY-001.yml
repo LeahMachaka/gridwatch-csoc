@@ -1,0 +1,19 @@
+id: PHY-001
+title: Device stopped reporting
+description: Detects a registered sensor that has missed its configured heartbeat threshold.
+severity: high
+enabled: true
+source_types:
+  - sensor
+type: match
+match:
+  action: heartbeat_missed
+group_by: host_or_device
+suppress: 1h
+tags:
+  - physical
+false_positives: A device may be temporarily unreachable during scheduled power isolation or gateway maintenance.
+recommendations:
+  - Confirm whether gateway or site maintenance is in progress.
+  - Check device power and network connectivity.
+  - Review the device heartbeat interval and last-seen time.

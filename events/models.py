@@ -1,5 +1,9 @@
 from django.conf import settings
-from django.core.validators import MaxValueValidator, MinValueValidator
+from django.core.validators import (
+    MaxValueValidator,
+    MinValueValidator,
+    RegexValidator,
+)
 from django.db import models
 from django.db.models import QuerySet
 
@@ -23,6 +27,73 @@ class Source(models.Model):
 
     def __str__(self):
         return self.name
+
+
+class Device(models.Model):
+    class DeviceType(models.TextChoices):
+        TILT_MOTION = "tilt_motion", "Tilt or motion"
+        LEAKAGE = "leakage", "Leakage"
+        CONTINUITY = "continuity", "Continuity"
+        OTHER = "other", "Other"
+
+    class Status(models.TextChoices):
+        HEALTHY = "healthy", "Healthy"
+        SILENT = "silent", "Silent"
+
+    source = models.OneToOneField(
+        Source,
+        on_delete=models.PROTECT,
+        related_name="device",
+    )
+    device_id = models.CharField(
+        max_length=64,
+        unique=True,
+        validators=[
+            RegexValidator(
+                regex=r"^[a-z0-9][a-z0-9-]{2,63}$",
+                message="Use 3 to 64 lowercase letters, digits, or hyphens.",
+            )
+        ],
+    )
+    name = models.CharField(max_length=255, blank=True)
+    site = models.CharField(max_length=255, blank=True)
+    location = models.CharField(max_length=255, blank=True)
+    device_type = models.CharField(
+        max_length=16,
+        choices=DeviceType.choices,
+        default=DeviceType.OTHER,
+    )
+    gateway_host = models.CharField(max_length=255)
+    firmware = models.CharField(max_length=20, blank=True)
+    heartbeat_interval_seconds = models.PositiveIntegerField(
+        default=60,
+        validators=[MinValueValidator(5)],
+    )
+    baseline = models.JSONField(default=dict, blank=True)
+    is_active = models.BooleanField(default=True)
+    status = models.CharField(
+        max_length=16,
+        choices=Status.choices,
+        default=Status.HEALTHY,
+    )
+    silent_since = models.DateTimeField(null=True, blank=True)
+    last_seen = models.DateTimeField(null=True, blank=True)
+    last_boot = models.BigIntegerField(null=True, blank=True)
+    last_seq = models.BigIntegerField(null=True, blank=True)
+    last_battery_pct = models.PositiveSmallIntegerField(
+        null=True,
+        blank=True,
+        validators=[MaxValueValidator(100)],
+    )
+    last_rssi = models.SmallIntegerField(
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(-127), MaxValueValidator(0)],
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return self.device_id
 
 
 class Event(models.Model):

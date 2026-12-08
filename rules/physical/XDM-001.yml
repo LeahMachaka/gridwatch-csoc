@@ -1,0 +1,38 @@
+id: XDM-001
+title: Physical tamper followed by a login on the gateway host
+description: Detects a sensor tamper event followed by a successful login on the associated gateway host within ten minutes.
+severity: critical
+enabled: true
+source_types:
+  - sensor
+  - linux_auth
+type: sequence
+group_names:
+  - gateway
+window: 10m
+suppress: 30m
+tags:
+  - physical
+  - cross-domain
+steps:
+  - name: tamper
+    count: 1
+    source_types:
+      - sensor
+    match:
+      action: tamper
+    group_by:
+      - extra.gateway_host
+  - name: login
+    source_types:
+      - linux_auth
+    match:
+      action: login_success
+    group_by:
+      - host_or_device
+false_positives: An authorised technician opening the enclosure and then logging in to the gateway.
+recommendations:
+  - Confirm whether maintenance was scheduled.
+  - Check who logged in and from where.
+  - Inspect the device and its site.
+  - Review the gateway's other recent activity.

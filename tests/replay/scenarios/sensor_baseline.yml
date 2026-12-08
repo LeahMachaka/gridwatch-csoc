@@ -1,0 +1,27 @@
+{
+  "format": "mixed",
+  "name": "sensor_baseline",
+  "description": "A tilt reading exceeds the device's configured baseline range.",
+  "devices": [
+    {
+      "device_id": "gw-node-02",
+      "gateway_host": "NetworkSec-Lab",
+      "site": "south-yard",
+      "location": "south-gate",
+      "heartbeat_interval_seconds": 60,
+      "baseline": {
+        "tilt_deg": {
+          "min": -10,
+          "max": 15
+        }
+      }
+    }
+  ],
+  "log": "sensor_baseline.jsonl",
+  "expect_alerts": [
+    {
+      "rule_id": "PHY-004",
+      "group_key": "host_or_device=gw-node-02"
+    }
+  ]
+}

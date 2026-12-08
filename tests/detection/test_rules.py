@@ -156,10 +156,12 @@ def test_recommendations_load_as_short_strings(tmp_path):
 def test_builtin_rules_all_define_recommendations(settings):
     rules = load_rules(settings.RULES_DIR)
 
-    assert len(rules) == 8
+    assert len(rules) >= 16
     assert all(1 <= len(rule.recommendations) <= 5 for rule in rules)
     assert all(
-        recommendation and len(recommendation) < 250
+        isinstance(recommendation, str)
+        and recommendation.strip()
+        and len(recommendation) < 250
         for rule in rules
         for recommendation in rule.recommendations
     )
@@ -203,6 +205,83 @@ def test_valid_sequence_rule_loads_two_compiled_steps(tmp_path):
     assert loaded_rule.steps[0].count == 5
     assert loaded_rule.steps[0].match({"action": "login_failed"})
     assert loaded_rule.steps[1].count is None
+
+
+def _sequence_rule_with_step_groups():
+    rule = load_fixture_data()
+    rule["type"] = "sequence"
+    rule.pop("match")
+    rule.pop("threshold")
+    rule.pop("group_by")
+    rule["source_types"] = ["sensor", "linux_auth"]
+    rule["window"] = "5m"
+    rule["group_names"] = ["gateway"]
+    rule["steps"] = [
+        {
+            "name": "tamper",
+            "count": 1,
+            "match": {"action": "tamper"},
+            "group_by": "extra.gateway_host",
+            "source_types": ["sensor"],
+        },
+        {
+            "name": "login",
+            "match": {"action": "login_success"},
+            "group_by": "host_or_device",
+            "source_types": ["linux_auth"],
+        },
+    ]
+    return rule
+
+
+def test_sequence_steps_load_with_own_grouping_and_source_types(tmp_path):
+    rule = _sequence_rule_with_step_groups()
+    write_rule(tmp_path, rule)
+
+    loaded_rule = load_rules(tmp_path)[0]
+
+    assert loaded_rule.group_names == ("gateway",)
+    assert loaded_rule.steps[0].group_by == ("extra.gateway_host",)
+    assert loaded_rule.steps[0].source_types == ("sensor",)
+    assert loaded_rule.steps[1].group_by == ("host_or_device",)
+    assert loaded_rule.steps[1].source_types == ("linux_auth",)
+
+
+@pytest.mark.parametrize(
+    ("change", "problem"),
+    [
+        (
+            lambda rule: rule["steps"][1].pop("group_by"),
+            "every sequence step must define group_by",
+        ),
+        (
+            lambda rule: rule["steps"][1].update(
+                group_by=["host_or_device", "user"]
+            ),
+            "same number of paths",
+        ),
+        (
+            lambda rule: rule.pop("group_names"),
+            "group_names: is required",
+        ),
+        (
+            lambda rule: rule.update(group_names=["one", "two"]),
+            "group_names: must have the same length",
+        ),
+        (
+            lambda rule: rule["steps"][0].update(source_types=["web_access"]),
+            "must be a subset of the rule source_types",
+        ),
+    ],
+)
+def test_invalid_sequence_step_grouping_or_source_types_are_rejected(
+    tmp_path,
+    change,
+    problem,
+):
+    rule = _sequence_rule_with_step_groups()
+    change(rule)
+    assert_invalid_rule(tmp_path, rule, problem)
 
 
 def test_loader_searches_nested_rule_directories(tmp_path):

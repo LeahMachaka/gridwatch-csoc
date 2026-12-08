@@ -1,0 +1,19 @@
+id: PHY-004
+title: Sensor reading outside its expected range
+description: Detects a sensor reading outside the range configured for that device. The range is configured per device and is not learned automatically.
+severity: medium
+enabled: true
+source_types:
+  - sensor
+type: match
+match:
+  extra.out_of_baseline: true
+group_by: host_or_device
+suppress: 15m
+tags:
+  - physical
+false_positives: A legitimate environmental change or a device-specific configuration error may produce an out-of-range reading.
+recommendations:
+  - Check the reported reading and its configured device range.
+  - Inspect the sensor and its local conditions.
+  - Update the configured range only after validating expected operation.

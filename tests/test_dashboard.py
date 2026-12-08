@@ -136,6 +136,7 @@ def test_dashboard_counts_and_breakdowns_match_records(client):
         "open_alerts": 2,
         "critical_high_open": 2,
         "created_last_24_hours": 3,
+        "silent_devices": 0,
         "open_cases": 1,
         "events_last_24_hours": 2,
     }

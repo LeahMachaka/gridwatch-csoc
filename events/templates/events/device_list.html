@@ -1,0 +1,47 @@
+{% extends "events/base.html" %}
+{% load tz %}
+
+{% block title %}Devices | Gridwatch{% endblock %}
+
+{% block content %}
+<h1>Devices</h1>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th>Device ID</th><th>Site</th><th>Location</th><th>Type</th>
+        <th>Gateway host</th><th>Status</th><th>Last seen (UTC)</th>
+        <th>Last sequence</th><th>Battery</th><th>Signal</th>
+        <th>Firmware</th><th>Open alerts</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for device in devices %}
+        <tr>
+          <td><a href="{% url 'device-detail' device.device_id %}">{{ device.device_id }}</a></td>
+          <td>{{ device.site }}</td>
+          <td>{{ device.location }}</td>
+          <td>{{ device.get_device_type_display }}</td>
+          <td>{{ device.gateway_host }}</td>
+          <td>{{ device.display_status }}</td>
+          <td>
+            {% if device.last_seen %}
+              {{ device.last_seen|timezone:"UTC"|date:"Y-m-d H:i:s" }}
+              ({{ device.last_seen|timesince }} ago)
+            {% else %}
+              Never
+            {% endif %}
+          </td>
+          <td>{% if device.last_seq != None %}{{ device.last_seq }}{% else %}Never{% endif %}</td>
+          <td>{% if device.last_battery_pct != None %}{{ device.last_battery_pct }}%{% else %}Unknown{% endif %}</td>
+          <td>{% if device.last_rssi != None %}{{ device.last_rssi }} dBm{% else %}Unknown{% endif %}</td>
+          <td>{{ device.firmware|default:"Unknown" }}</td>
+          <td>{{ device.open_alert_count }}</td>
+        </tr>
+      {% empty %}
+        <tr><td class="empty" colspan="12">No devices registered.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

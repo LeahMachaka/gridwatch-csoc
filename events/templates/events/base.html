@@ -15,6 +15,9 @@
         <a href="{% url 'dashboard' %}">Dashboard</a>
         <a href="{% url 'alert-list' %}">Alerts{% if navigation_new_alert_count %} ({{ navigation_new_alert_count }}){% endif %}</a>
       {% endif %}
+      {% if perms.events.view_device %}
+        <a href="{% url 'device-list' %}">Devices</a>
+      {% endif %}
       {% if perms.events.view_case %}
         <a href="{% url 'case-list' %}">Cases</a>
       {% endif %}

@@ -54,6 +54,42 @@ steps:
       action: login_success
 ```
 
+For cross-source sequences, each step can specify its own `source_types` and
+`group_by`. The rule-level `source_types` must include every step source type.
+When using per-step grouping, every step must define the same number of
+grouping paths, and `group_names` labels each corresponding value. The
+following correlates a sensor tamper with a login on the sensor's gateway:
+
+```yaml
+id: XDM-001
+type: sequence
+source_types:
+  - sensor
+  - linux_auth
+group_names:
+  - gateway
+window: 10m
+steps:
+  - name: tamper
+    count: 1
+    source_types:
+      - sensor
+    group_by: extra.gateway_host
+    match:
+      action: tamper
+  - name: gateway-login
+    source_types:
+      - linux_auth
+    group_by: host_or_device
+    match:
+      action: login_success
+```
+
+In this example, `extra.gateway_host` and `host_or_device` are compared under
+the shared label `gateway`, producing an alert group key such as
+`gateway=gw-a`. Missing grouping values skip that step. Step source filters
+are applied independently.
+
 ## Match operators
 
 Conditions in a `match` mapping are combined with AND: every condition must match the event.
@@ -75,7 +111,7 @@ Fields can use dotted paths into event data, such as `extra.status` or `extra.pa
 
 ## Grouping and time windows
 
-`group_by` accepts one field path or a list of field paths. For a list, all values form the shared group key. For example, the SSH threshold uses `src_ip` and `user` so failures for different source addresses or accounts are counted separately. If a required grouping field is missing, the event is skipped for that rule.
+`group_by` accepts one field path or a list of field paths. For a list, all values form the group key. For example, the SSH threshold uses `src_ip` and `user` so failures for different source addresses or accounts are counted separately. A sequence without per-step grouping continues to use its rule-level `group_by` and the existing `field=value` key format. A sequence with per-step grouping uses the matching `group_names` label for each step's corresponding path, allowing fields from different event schemas to link. If a required grouping field is missing, that event is skipped for the rule or step.
 
 Threshold and sequence windows are measured using each event's `event_time`, not the worker's wall clock. This keeps detection based on when the event occurred, including when events are delayed in transit or replayed. Rule durations use seconds, minutes, or hours, such as `30s`, `5m`, or `2h`.
 
@@ -123,12 +159,20 @@ The `test_every_enabled_rule_is_covered_by_a_scenario` meta test checks that eve
 | WEB-001 | Web scanner burst of 404 responses | threshold | Medium | T1595.002 |
 | WEB-002 | SQL injection patterns in request path | match | High | T1190 |
 | WEB-003 | Directory traversal attempts | match | High | T1190 |
+| PHY-001 | Device stopped reporting | match | High | None |
+| PHY-002 | Tamper event detected | match | Medium | None |
+| PHY-003 | Repeated tamper events | threshold | High | None |
+| PHY-004 | Sensor reading outside its expected range | match | Medium | None |
+| PHY-005 | Replayed sensor message | match | High | None |
+| PHY-006 | Repeated sensor message loss | threshold | Medium | None |
+| PHY-007 | Device clock drift | match | Medium | None |
+| XDM-001 | Physical tamper followed by a login on the gateway host | sequence | Critical | None |
 
 ## Limitations
 
 - Detection window state is stored in Redis and is lost if Redis restarts.
 - Events arriving out of order beyond a rule's window can be missed.
 - Parallel workers can process events slightly out of order.
-- Sequences are limited to two steps and use one shared group key for both steps.
+- Sequences are limited to two steps.
 - Rules are signature based and can be evaded with encoding tricks not covered by their patterns.
 - Lab attacks run from the same machine as the target, so the source address is `127.0.0.1`.
