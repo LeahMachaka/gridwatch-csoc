@@ -59,6 +59,7 @@ from events.permissions import IsIngestSource
 from events.reports import build_report_data, build_report_pdf
 from events.sensors import process_sensor_message, validate_sensor_payload
 from events.serializers import BatchSerializer
+from events.structured import ingest_structured_records
 from events.triage import assign_alert, change_alert_status
 
 
@@ -855,6 +856,12 @@ class IngestView(APIView):
         if request.auth.source_type == SourceType.SENSOR:
             raise PermissionDenied()
 
+        if request.auth.source_type in {
+            SourceType.WINDOWS_SECURITY,
+            SourceType.SYSMON,
+        }:
+            return self._post_structured(request)
+
         payload = (
             {"events": request.data}
             if isinstance(request.data, list)
@@ -866,6 +873,70 @@ class IngestView(APIView):
         records = serializer.validated_data["events"]
         enqueue_raw_events(request.auth, records)
         return Response({"accepted": len(records)}, status=202)
+
+    def _post_structured(self, request):
+        body = request.data
+        records = body if isinstance(body, list) else (
+            body.get("events") if isinstance(body, dict) else None
+        )
+        if (
+            not isinstance(records, list)
+            or not 1 <= len(records) <= 500
+            or any(not _valid_structured_record(record) for record in records)
+        ):
+            return Response(
+                {"detail": "Expected 1 to 500 valid structured event objects."},
+                status=400,
+            )
+        if any(
+            "message" in record
+            and not _has_structured_event_identity(record)
+            for record in records
+        ):
+            return Response(
+                {"detail": "Message-only records are not accepted."},
+                status=400,
+            )
+
+        counts = ingest_structured_records(
+            request.auth,
+            records,
+            timezone.now(),
+        )
+        return Response(
+            {
+                "accepted": counts["accepted"],
+                "ignored": counts["ignored"],
+            },
+            status=202,
+        )
+
+
+def _valid_structured_record(record):
+    def valid_value(value, depth):
+        if isinstance(value, dict):
+            if depth > 4 or len(value) > 100:
+                return False
+            return all(valid_value(item, depth + 1) for item in value.values())
+        if isinstance(value, list):
+            if depth > 4:
+                return False
+            return all(valid_value(item, depth + 1) for item in value)
+        return True
+
+    return isinstance(record, dict) and valid_value(record, 1)
+
+
+def _has_structured_event_identity(record):
+    channel = record.get("Channel", record.get("channel"))
+    event_id = record.get("EventID", record.get("event_id"))
+    system = record.get("System")
+    if isinstance(system, dict):
+        if channel is None:
+            channel = system.get("Channel", system.get("channel"))
+        if event_id is None:
+            event_id = system.get("EventID", system.get("event_id"))
+    return channel is not None and event_id is not None
 
 
 class SensorIngestView(APIView):

@@ -4,6 +4,7 @@ import sys
 from datetime import datetime
 from io import StringIO
 from pathlib import Path
+from unittest.mock import Mock
 
 import pytest
 import yaml
@@ -187,6 +188,41 @@ def test_replay_log_command_groups_detections_without_database_writes():
     assert "LNX-001" in text
     assert "src_ip=203.0.113.10,user=alice" in text
     assert "  4  2026-01-15T12:00:24+00:00  2026-01-15T12:00:42+00:00" in text
+
+
+def test_replay_log_uses_structured_ingestion_for_windows_records(
+    tmp_path,
+    monkeypatch,
+    settings,
+):
+    from events.management.commands import replay_log
+
+    settings.WINDOWS_ALLOWED_EVENTS = ["Security:4624"]
+    record = {
+        "Channel": "Security",
+        "EventID": 4624,
+        "Computer": "workstation-01",
+        "EventData": {
+            "TargetUserName": "analyst",
+            "LogonType": "2",
+        },
+    }
+    path = tmp_path / "windows-events.jsonl"
+    path.write_text(json.dumps(record) + "\n", encoding="utf-8")
+    ingest = Mock(wraps=replay_log.ingest_structured_records)
+    monkeypatch.setattr(replay_log, "ingest_structured_records", ingest)
+    output = StringIO()
+
+    call_command(
+        "replay_log",
+        str(path),
+        source_type="windows_security",
+        host="unused-host",
+        stdout=output,
+    )
+
+    ingest.assert_called_once()
+    assert "No detections." in output.getvalue()
 
 
 @pytest.mark.django_db(transaction=True)

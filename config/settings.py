@@ -14,6 +14,7 @@ env = environ.Env(
     DEVICE_CLOCK_DRIFT_SECONDS=(int, 120),
     DEVICE_MISSED_HEARTBEATS=(int, 3),
     SENSOR_MAX_BODY_BYTES=(int, 4096),
+    STRUCTURED_MAX_EVENT_BYTES=(int, 16384),
 )
 environ.Env.read_env(BASE_DIR / ".env")
 
@@ -112,6 +113,19 @@ EVENT_RETENTION_DAYS = env("EVENT_RETENTION_DAYS")
 DEVICE_CLOCK_DRIFT_SECONDS = env("DEVICE_CLOCK_DRIFT_SECONDS")
 DEVICE_MISSED_HEARTBEATS = env("DEVICE_MISSED_HEARTBEATS")
 SENSOR_MAX_BODY_BYTES = env("SENSOR_MAX_BODY_BYTES")
+WINDOWS_ALLOWED_EVENTS = env.list(
+    "WINDOWS_ALLOWED_EVENTS",
+    default=[
+        "Security:4624",
+        "Security:4625",
+        "Security:4698",
+        "Security:4720",
+        "Security:4732",
+        "Security:1102",
+        "Microsoft-Windows-Sysmon/Operational:1",
+    ],
+)
+STRUCTURED_MAX_EVENT_BYTES = env("STRUCTURED_MAX_EVENT_BYTES")
 NOTIFY_MIN_SEVERITY = env("NOTIFY_MIN_SEVERITY")
 NOTIFY_EMAIL_TO = env.list("NOTIFY_EMAIL_TO", default=[])
 WEBHOOK_URL = env("WEBHOOK_URL", default="")
