@@ -61,14 +61,14 @@ grouping paths, and `group_names` labels each corresponding value. The
 following correlates a sensor tamper with a login on the sensor's gateway:
 
 ```yaml
-id: PHY-001
+id: XDM-001
 type: sequence
 source_types:
   - sensor
   - linux_auth
 group_names:
   - gateway
-window: 5m
+window: 10m
 steps:
   - name: tamper
     count: 1
@@ -159,6 +159,14 @@ The `test_every_enabled_rule_is_covered_by_a_scenario` meta test checks that eve
 | WEB-001 | Web scanner burst of 404 responses | threshold | Medium | T1595.002 |
 | WEB-002 | SQL injection patterns in request path | match | High | T1190 |
 | WEB-003 | Directory traversal attempts | match | High | T1190 |
+| PHY-001 | Device stopped reporting | match | High | None |
+| PHY-002 | Tamper event detected | match | Medium | None |
+| PHY-003 | Repeated tamper events | threshold | High | None |
+| PHY-004 | Sensor reading outside its expected range | match | Medium | None |
+| PHY-005 | Replayed sensor message | match | High | None |
+| PHY-006 | Repeated sensor message loss | threshold | Medium | None |
+| PHY-007 | Device clock drift | match | Medium | None |
+| XDM-001 | Physical tamper followed by a login on the gateway host | sequence | Critical | None |
 
 ## Limitations
 

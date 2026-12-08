@@ -2,10 +2,20 @@
 
 Ideas outside the locked scope go here, not into code.
 
+- Connect the prototype ESP32 node to the sensor API (firmware, wiring notes, a real tamper test, and update docs/results.md with real results).
+- Add an MQTT adapter that feeds the same event pipeline.
+- Add per-message HMAC signing with a replay window.
+- Add TLS through the Nginx proxy.
+- Add learned per-device baselines (Phase 6).
+- Add leakage and continuity sensing.
+- Add LoRa transport.
+- Add over-the-air firmware updates.
+- Add a device enrolment workflow.
+- Map physical detections to the ATT&CK for ICS matrix where a technique genuinely fits.
+- Add a device offline buffer.
 - Add a PostgreSQL trigram index for text search.
 - Add a durable queue or Redis persistence.
 - Add rate limiting to the ingest API.
-- Add TLS through an Nginx reverse proxy.
 - Add a separate attacker VM on a host-only network for realistic source addresses.
 - Add Fluent Bit disk buffering.
 - Export detection rules to ATT&CK Navigator.
