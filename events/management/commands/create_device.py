@@ -1,4 +1,5 @@
 import hashlib
+import ipaddress
 import json
 import math
 import re
@@ -109,6 +110,7 @@ class Command(BaseCommand):
             dest="device_type",
         )
         parser.add_argument("--gateway-host", required=True)
+        parser.add_argument("--gateway-ip")
         parser.add_argument("--heartbeat", type=int, default=60)
         parser.add_argument("--baseline", default="{}")
         parser.add_argument("--name", default="")
@@ -120,6 +122,13 @@ class Command(BaseCommand):
             raise CommandError("Invalid device ID.")
         if options["heartbeat"] < 5:
             raise CommandError("--heartbeat must be at least 5 seconds.")
+
+        gateway_ip = options["gateway_ip"]
+        if gateway_ip is not None:
+            try:
+                gateway_ip = str(ipaddress.ip_address(gateway_ip))
+            except ValueError as exc:
+                raise CommandError("--gateway-ip must be a valid IP address.") from exc
 
         baseline = _parse_baseline(options["baseline"])
         token_path = (
@@ -155,6 +164,7 @@ class Command(BaseCommand):
                     location=options["location"],
                     device_type=options["device_type"],
                     gateway_host=options["gateway_host"],
+                    gateway_ip=gateway_ip,
                     heartbeat_interval_seconds=options["heartbeat"],
                     baseline=baseline,
                 )

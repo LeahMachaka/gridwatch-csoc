@@ -55,6 +55,7 @@ def test_real_rules_load_and_have_expected_ids():
         "PHY-006",
         "PHY-007",
         "XDM-001",
+        "XDM-002",
         "WIN-001",
         "WIN-002",
         "WIN-003",
@@ -85,6 +86,7 @@ def test_all_physical_rules_have_required_metadata_and_no_attack_mapping():
         "PHY-006",
         "PHY-007",
         "XDM-001",
+        "XDM-002",
     }
     assert expected_physical_ids <= set(rules)
     for rule in rules.values():
@@ -120,6 +122,7 @@ def test_check_rules_lists_all_builtin_rules():
         "PHY-006",
         "PHY-007",
         "XDM-001",
+        "XDM-002",
         "WIN-001",
         "WIN-002",
         "WIN-003",
@@ -132,6 +135,29 @@ def test_check_rules_lists_all_builtin_rules():
         "FW-001",
         "FW-002",
     }.issubset(listed_ids)
+
+
+def test_gateway_scan_silence_rule_uses_gateway_ip_for_both_steps():
+    rule = next(
+        rule
+        for rule in load_rules(RULES_DIR)
+        if rule.id == "XDM-002"
+    )
+
+    assert rule.type == "sequence"
+    assert rule.source_types == ("firewall", "sensor")
+    assert rule.group_names == ("gateway_ip",)
+    assert rule.window_seconds == 600
+    assert rule.suppress_seconds == 1800
+    assert rule.severity == "high"
+    assert {"physical", "cross-domain"} <= set(rule.tags)
+    assert rule.steps[0].source_types == ("firewall",)
+    assert rule.steps[0].count == 15
+    assert rule.steps[0].group_by == ("dst_ip",)
+    assert rule.steps[0].match({"action": "blocked"})
+    assert rule.steps[1].source_types == ("sensor",)
+    assert rule.steps[1].group_by == ("extra.gateway_ip",)
+    assert rule.steps[1].match({"action": "heartbeat_missed"})
 
 
 def test_new_rules_have_valid_metadata_and_recommendations():

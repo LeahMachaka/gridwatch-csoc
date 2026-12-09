@@ -1,0 +1,28 @@
+{
+  "format": "mixed",
+  "name": "cross_domain_silence_without_scan",
+  "description": "A device with a registered gateway IP stops reporting without any blocked gateway scan.",
+  "devices": [
+    {
+      "device_id": "gw-node-02",
+      "gateway_host": "NetworkSec-Lab",
+      "site": "south-yard",
+      "location": "south-gate",
+      "heartbeat_interval_seconds": 60,
+      "baseline": {
+        "tilt_deg": {
+          "min": -10,
+          "max": 15
+        }
+      },
+      "gateway_ip": "198.51.100.10"
+    }
+  ],
+  "log": "cross_domain_silence_without_scan.jsonl",
+  "expect_alerts": [
+    {
+      "rule_id": "PHY-001",
+      "group_key": "host_or_device=gw-node-02"
+    }
+  ]
+}

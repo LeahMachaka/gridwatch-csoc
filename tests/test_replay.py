@@ -59,6 +59,7 @@ def _create_mixed_devices(scenario, scenario_path):
             source=source,
             device_id=device_id,
             gateway_host=spec["gateway_host"],
+            gateway_ip=spec.get("gateway_ip"),
             site=spec["site"],
             location=spec["location"],
             heartbeat_interval_seconds=spec["heartbeat_interval_seconds"],

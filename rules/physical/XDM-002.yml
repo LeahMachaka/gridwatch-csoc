@@ -1,0 +1,37 @@
+id: XDM-002
+title: Gateway network scan followed by device silence
+description: Detects a burst of blocked traffic to a registered gateway followed by a device on that gateway becoming silent within ten minutes.
+severity: high
+enabled: true
+source_types:
+  - firewall
+  - sensor
+type: sequence
+group_names:
+  - gateway_ip
+window: 10m
+suppress: 30m
+tags:
+  - physical
+  - cross-domain
+steps:
+  - name: scan
+    count: 15
+    source_types:
+      - firewall
+    match:
+      action: blocked
+    group_by:
+      - dst_ip
+  - name: silent
+    source_types:
+      - sensor
+    match:
+      action: heartbeat_missed
+    group_by:
+      - extra.gateway_ip
+false_positives: A device losing power or Wi-Fi at about the same time as unrelated blocked traffic.
+recommendations:
+  - Check the device's power and link first.
+  - Review the sources of the blocked traffic.
+  - Inspect the device.

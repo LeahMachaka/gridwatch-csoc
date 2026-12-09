@@ -20,6 +20,9 @@ SCENARIO_NAMES = (
     "cross_domain_login_before_tamper",
     "cross_domain_too_late",
     "cross_domain_wrong_host",
+    "cross_domain_scan_then_silence",
+    "cross_domain_silence_without_scan",
+    "cross_domain_scan_wrong_target",
 )
 
 
@@ -27,9 +30,9 @@ def _time(offset_seconds=0):
     return (BASE_TIME + timedelta(seconds=offset_seconds)).isoformat()
 
 
-def _device(device_id):
+def _device(device_id, gateway_ip=None):
     is_north = device_id == "gw-node-01"
-    return {
+    device = {
         "device_id": device_id,
         "gateway_host": "NetworkSec-Lab",
         "site": "north-yard" if is_north else "south-yard",
@@ -37,6 +40,9 @@ def _device(device_id):
         "heartbeat_interval_seconds": 60,
         "baseline": BASELINE,
     }
+    if gateway_ip is not None:
+        device["gateway_ip"] = gateway_ip
+    return device
 
 
 def _sensor_record(
@@ -85,18 +91,36 @@ def _linux_record(offset_seconds, host="NetworkSec-Lab"):
     return {"source": "linux_auth", "line": line}
 
 
-def _scenario(name, description, device_id, entries, expect_alerts):
+def _scenario(
+    name,
+    description,
+    device_id,
+    entries,
+    expect_alerts,
+    *,
+    gateway_ip=None,
+):
     return {
         "format": "mixed",
         "name": name,
         "description": description,
-        "devices": [_device(device_id)],
+        "devices": [_device(device_id, gateway_ip=gateway_ip)],
         "log": f"{name}.jsonl",
         "expect_alerts": [
             {"rule_id": rule_id, "group_key": group_key}
             for rule_id, group_key in expect_alerts
         ],
     }, entries
+
+
+def _firewall_record(offset_seconds, destination_ip, port):
+    line = (
+        f"{_time(offset_seconds)} NetworkSec-Lab kernel: [UFW BLOCK] "
+        f"IN=eth0 OUT= SRC=203.0.113.70 DST={destination_ip} LEN=60 "
+        "TOS=0x00 PREC=0x00 TTL=64 ID=1 PROTO=TCP SPT=54000 "
+        f"DPT={port} WINDOW=64240 RES=0 SYN URGP=0"
+    )
+    return {"source": "firewall", "line": line}
 
 
 def build_scenarios():
@@ -288,6 +312,64 @@ def build_scenarios():
             _linux_record(4 * 60, host="NetworkSec-Other"),
         ],
         [("PHY-002", "host_or_device=gw-node-01")],
+    )
+    gateway_ip = "198.51.100.10"
+    silence_offset = 3 * 60 + 1
+    scan_entries = [
+        _sensor_record("gw-node-02", 0, 0),
+        *[
+            _firewall_record(
+                10 + index,
+                gateway_ip,
+                (22, 23, 80)[index % 3],
+            )
+            for index in range(20)
+        ],
+        {"health_check": _time(silence_offset)},
+    ]
+    scenarios["cross_domain_scan_then_silence"] = _scenario(
+        "cross_domain_scan_then_silence",
+        "Twenty blocked connections from one source hit three ports on the "
+        "device gateway, then the device misses its heartbeat.",
+        "gw-node-02",
+        scan_entries,
+        [
+            ("XDM-002", "gateway_ip=198.51.100.10"),
+            ("PHY-001", "host_or_device=gw-node-02"),
+        ],
+        gateway_ip=gateway_ip,
+    )
+    scenarios["cross_domain_silence_without_scan"] = _scenario(
+        "cross_domain_silence_without_scan",
+        "A device with a registered gateway IP stops reporting without any "
+        "blocked gateway scan.",
+        "gw-node-02",
+        [
+            _sensor_record("gw-node-02", 0, 0),
+            {"health_check": _time(silence_offset)},
+        ],
+        [("PHY-001", "host_or_device=gw-node-02")],
+        gateway_ip=gateway_ip,
+    )
+    scenarios["cross_domain_scan_wrong_target"] = _scenario(
+        "cross_domain_scan_wrong_target",
+        "Blocked traffic scans another address before the device becomes "
+        "silent, so it does not correlate with the registered gateway.",
+        "gw-node-02",
+        [
+            _sensor_record("gw-node-02", 0, 0),
+            *[
+                _firewall_record(
+                    10 + index,
+                    "198.51.100.11",
+                    (22, 23, 80)[index % 3],
+                )
+                for index in range(20)
+            ],
+            {"health_check": _time(silence_offset)},
+        ],
+        [("PHY-001", "host_or_device=gw-node-02")],
+        gateway_ip=gateway_ip,
     )
     return scenarios
 

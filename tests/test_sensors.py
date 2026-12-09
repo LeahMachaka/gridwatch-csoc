@@ -278,8 +278,26 @@ def test_normal_sequence_creates_event_with_device_metadata(sensor_device):
     assert event.source == source
     assert event.extra["site"] == "north"
     assert event.extra["gateway_host"] == "gateway-01"
+    assert "gateway_ip" not in event.extra
     assert "seq_anomaly" not in event.extra
     assert "out_of_baseline" not in event.extra
+
+
+@pytest.mark.django_db(transaction=True)
+def test_sensor_event_includes_registered_gateway_ip(sensor_device):
+    source, device = sensor_device
+    device.gateway_ip = "198.51.100.10"
+    device.save(update_fields=["gateway_ip"])
+
+    process_sensor_message(
+        source,
+        json.dumps(GOOD_PAYLOAD),
+        validate_sensor_payload(GOOD_PAYLOAD),
+        RECEIVED_AT,
+    )
+
+    event = Event.objects.get()
+    assert event.extra["gateway_ip"] == "198.51.100.10"
 
 
 @pytest.mark.django_db(transaction=True)
@@ -427,6 +445,7 @@ def test_create_device_creates_source_hash_audit_and_token_file(
         "--location=gate",
         "--type=tilt_motion",
         "--gateway-host=gateway-01",
+        "--gateway-ip=198.51.100.10",
         "--heartbeat=90",
         '--baseline={"angle":{"min":0,"max":5}}',
         "--name=North gate",
@@ -445,6 +464,7 @@ def test_create_device_creates_source_hash_audit_and_token_file(
     assert source.token_hash != saved["token"]
     assert saved["device_id"] == device.device_id
     assert device.gateway_host == "gateway-01"
+    assert device.gateway_ip == "198.51.100.10"
     assert device.heartbeat_interval_seconds == 90
     assert device.baseline == {"angle": {"min": 0, "max": 5}}
     assert "cannot be shown again" in output.getvalue()
@@ -472,6 +492,19 @@ def test_create_device_appends_to_existing_token_file(tmp_path, monkeypatch):
 
     entries = json.loads(token_file.read_text(encoding="utf-8"))
     assert [entry["device_id"] for entry in entries] == ["existing", "sensor-new"]
+
+
+@pytest.mark.django_db
+def test_create_device_rejects_invalid_gateway_ip():
+    with pytest.raises(CommandError, match="valid IP address"):
+        call_command(
+            "create_device",
+            "--id=sensor-new",
+            "--gateway-host=gateway-01",
+            "--gateway-ip=not-an-ip",
+        )
+
+    assert not Device.objects.filter(device_id="sensor-new").exists()
 
 
 @pytest.mark.django_db

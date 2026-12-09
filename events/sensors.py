@@ -149,6 +149,8 @@ def process_sensor_message(
             "device_type": device.device_type,
             "received_at": received_at.isoformat(),
         }
+        if device.gateway_ip is not None:
+            meta["gateway_ip"] = device.gateway_ip
 
         replay = False
         if device.last_boot is None:
