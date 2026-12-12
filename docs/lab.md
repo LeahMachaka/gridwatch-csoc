@@ -149,3 +149,69 @@ Sign in to GridWatch and open the event search page to review ingested events. E
 - The lab contains one VM.
 - Traffic and test events are generated manually.
 - The current parsers cover Linux authentication and Nginx web access logs only.
+
+## Firewall lab with UFW (reproduction guide)
+
+Add a host-only adapter to the lab VM. Before enabling UFW, allow the ports
+needed for SSH and web access:
+
+```sh
+sudo ufw allow 22/tcp
+sudo ufw allow 80/tcp
+sudo ufw enable
+```
+
+UFW's default logging level is rate limited, so a fast scan can produce fewer
+log lines than packets. Set the logging level to high for the scan test, then
+set it back to low afterwards:
+
+```sh
+sudo ufw logging high
+sudo ufw logging low
+```
+
+Configure Fluent Bit with a tail input for `/var/log/ufw.log` and an HTTP
+output to the GridWatch ingest API. Use a placeholder firewall source token in
+the local configuration:
+
+```ini
+[INPUT]
+    Name              tail
+    Path              /var/log/ufw.log
+    Tag               gridwatch.firewall
+    Key               message
+    DB                /var/lib/fluent-bit/ufw.db
+    Read_from_Head    true
+
+[FILTER]
+    Name    record_modifier
+    Match   gridwatch.firewall
+    Record  host <VM_REAL_HOSTNAME>
+
+[OUTPUT]
+    Name                http
+    Match               gridwatch.firewall
+    Host                <GRIDWATCH_HOST>
+    Port                8000
+    URI                 /api/ingest/
+    Format              json
+    Header              Authorization Bearer <FIREWALL_SOURCE_TOKEN>
+```
+
+From the host, run a short PowerShell loop against the VM's host-only address
+and ports 1000 through 1024:
+
+```powershell
+1..25 | ForEach-Object {
+    Test-NetConnection -ComputerName <VM_HOST_ONLY_ADDRESS> -Port (1000 + $_) -InformationLevel Quiet
+}
+```
+
+Check that FW-001 appears. The Fluent Bit host field must equal the VM's real
+host name for cross-domain rules to link.
+
+## Lab status
+
+The lab VM produced the recorded evidence for the earlier phases. It was
+unstable on the available hardware during Phase 5, so the Windows and firewall
+results are synthetic scenarios replayed through the live pipeline.

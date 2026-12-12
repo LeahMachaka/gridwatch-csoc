@@ -204,6 +204,17 @@ The `test_every_enabled_rule_is_covered_by_a_scenario` meta test checks that eve
 | PHY-007 | Device clock drift | match | Medium | None |
 | XDM-001 | Physical tamper followed by a login on the gateway host | sequence | Critical | None |
 | XDM-002 | Gateway network scan followed by device silence | sequence | High | None |
+| WIN-001 | Repeated failed logons for one account | threshold | High | T1110.001 |
+| WIN-002 | Password spraying against Windows | threshold | High | T1110.003 |
+| WIN-003 | Successful logon after repeated failures | sequence | Critical | T1110 |
+| WIN-004 | Security audit log cleared | match | High | T1070.001 |
+| WIN-005 | Scheduled task created | match | Medium | T1053.005 |
+| WIN-006 | Local user account created | match | Medium | T1136.001 |
+| WIN-007 | Member added to the local Administrators group | match | High | T1098 |
+| WIN-008 | Encoded PowerShell command | match | High | T1059.001 |
+| WIN-009 | Certutil used to fetch a file | match | High | T1105 |
+| FW-001 | Port scan | threshold | Medium | T1046 |
+| FW-002 | High volume of blocked traffic from one source | threshold | Medium | None |
 
 ## Limitations
 
@@ -213,3 +224,14 @@ The `test_every_enabled_rule_is_covered_by_a_scenario` meta test checks that eve
 - Sequences are limited to two steps.
 - Rules are signature based and can be evaded with encoding tricks not covered by their patterns.
 - Lab attacks run from the same machine as the target, so the source address is `127.0.0.1`.
+
+## Coverage page and Navigator export
+
+The coverage page at `/coverage/` lists mapped rules, scenario counts, and alert
+activity. A scenario count shows that at least one replay scenario expects that
+rule. It is a tested-scenario count, not proof of complete detection.
+
+The JSON Navigator layer is available at `/coverage/navigator.json`. It
+exports mapped rule counts as technique scores for import into a Navigator
+layer. Rules without an ATT&CK technique remain listed as custom rules on the
+coverage page.
