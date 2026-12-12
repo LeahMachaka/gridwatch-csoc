@@ -1,0 +1,29 @@
+id: WIN-001
+title: Repeated failed logons for one account
+description: Detects five or more failed Windows logons for one account on one host within five minutes.
+severity: high
+enabled: true
+attack:
+  technique_id: T1110.001
+  tactic: Credential Access
+  name: Password Guessing
+source_types:
+  - windows_security
+type: threshold
+match:
+  action: login_failed
+group_by:
+  - host_or_device
+  - user
+threshold:
+  count: 5
+  window: 5m
+suppress: 15m
+tags:
+  - windows
+  - authentication
+false_positives: A user repeatedly mistyping a password or a stale service credential can produce several failures for one account on one host.
+recommendations:
+  - Review the account and host for related authentication activity.
+  - Confirm whether the failures came from an expected user or service.
+  - Reset the account credential if the activity is not authorized.

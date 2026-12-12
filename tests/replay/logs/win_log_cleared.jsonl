@@ -1,0 +1,1 @@
+{"source":"windows_security","recv":"2026-01-15T12:00:00Z","record":{"Channel":"Security","EventID":1102,"Computer":"WIN-LAB01","TimeCreated":"2026-01-15T12:00:00Z","EventData":{"SubjectUserName":"labadmin"}}}

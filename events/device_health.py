@@ -44,6 +44,17 @@ def check_devices(now: datetime) -> list[Event]:
             device.save(update_fields=["status", "silent_since"])
 
             last_seen = device.last_seen.isoformat()
+            extra = {
+                "device_id": device.device_id,
+                "gateway_host": device.gateway_host,
+                "site": device.site,
+                "location": device.location,
+                "missed_for_seconds": missed_for_seconds,
+                "last_seen": last_seen,
+            }
+            if device.gateway_ip is not None:
+                extra["gateway_ip"] = device.gateway_ip
+
             created_events.append(
                 Event.objects.create(
                     event_time=now,
@@ -60,14 +71,7 @@ def check_devices(now: datetime) -> list[Event]:
                         f"last_seen={last_seen} "
                         f"expected_interval={device.heartbeat_interval_seconds}s"
                     ),
-                    extra={
-                        "device_id": device.device_id,
-                        "gateway_host": device.gateway_host,
-                        "site": device.site,
-                        "location": device.location,
-                        "missed_for_seconds": missed_for_seconds,
-                        "last_seen": last_seen,
-                    },
+                    extra=extra,
                 )
             )
 

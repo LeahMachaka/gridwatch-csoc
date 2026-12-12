@@ -1,0 +1,30 @@
+id: WIN-009
+title: Certutil used to fetch a file
+description: Detects certutil process commands using URL cache or certificate retrieval options that can transfer a file.
+severity: high
+enabled: true
+attack:
+  technique_id: T1105
+  tactic: Command and Control
+  name: Ingress Tool Transfer
+source_types:
+  - sysmon
+type: match
+match:
+  action: process_create
+  extra.image:
+    iregex: '(?:^|[\\/])certutil\.exe$'
+  extra.command_line:
+    iregex: '(?:^|\s)-(?:urlcache|verifyctl)(?:\s|$)'
+group_by:
+  - host_or_device
+  - user
+suppress: 10m
+tags:
+  - windows
+  - file-transfer
+false_positives: Administrators may use certutil URL retrieval during a documented certificate or software maintenance task.
+recommendations:
+  - Review the full command line and identify any retrieved file.
+  - Confirm the process owner and whether the transfer was approved.
+  - Inspect the file and related network connections.

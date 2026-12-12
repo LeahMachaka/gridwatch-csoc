@@ -1,0 +1,23 @@
+id: FW-002
+title: High volume of blocked traffic from one source
+description: Detects at least one hundred blocked firewall events from one source address within one minute.
+severity: medium
+enabled: true
+source_types:
+  - firewall
+type: threshold
+match:
+  action: blocked
+group_by:
+  - src_ip
+threshold:
+  count: 100
+  window: 1m
+suppress: 15m
+tags:
+  - network
+false_positives: A misconfigured client or a high-volume but approved network test may produce many blocked connections.
+recommendations:
+  - Review the source, destination services, and firewall policy matches.
+  - Confirm whether the traffic volume is expected for the client or test.
+  - Apply rate limiting or containment if the blocked traffic is harmful.

@@ -1,0 +1,26 @@
+id: WIN-006
+title: Local user account created
+description: Detects creation of a Windows user account on a host.
+severity: medium
+enabled: true
+attack:
+  technique_id: T1136.001
+  tactic: Persistence
+  name: Local Account
+source_types:
+  - windows_security
+type: match
+match:
+  action: user_created
+group_by:
+  - host_or_device
+  - user
+suppress: 1h
+tags:
+  - windows
+  - persistence
+false_positives: An administrator may create a local account during an approved deployment or support task.
+recommendations:
+  - Confirm the account creation was approved and identify the creating user.
+  - Review the new account's group memberships and access.
+  - Disable the account if it is unexpected or unauthorized.

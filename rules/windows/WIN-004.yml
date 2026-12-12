@@ -1,0 +1,25 @@
+id: WIN-004
+title: Security audit log cleared
+description: Detects a Windows Security audit log clearing event on a host.
+severity: high
+enabled: true
+attack:
+  technique_id: T1070.001
+  tactic: Defense Evasion
+  name: Clear Windows Event Logs
+source_types:
+  - windows_security
+type: match
+match:
+  action: log_cleared
+group_by:
+  - host_or_device
+suppress: 1h
+tags:
+  - windows
+  - defense-evasion
+false_positives: An authorized administrator may clear the Security log during documented maintenance or incident response.
+recommendations:
+  - Verify whether log clearing was approved and documented.
+  - Preserve available event data and investigate activity immediately before the clear.
+  - Review administrator sign-ins and changes on the affected host.

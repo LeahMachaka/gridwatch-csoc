@@ -1,0 +1,7 @@
+format: mixed
+name: win_log_cleared
+description: "The Security audit log is cleared."
+log: win_log_cleared.jsonl
+expect_alerts:
+  - rule_id: WIN-004
+    group_key: "host_or_device=WIN-LAB01"

@@ -1,0 +1,7 @@
+format: mixed
+name: win_bruteforce
+description: "Eight failed logons for one account from one address."
+log: win_bruteforce.jsonl
+expect_alerts:
+  - rule_id: WIN-001
+    group_key: "host_or_device=WIN-LAB01,user=labuser"

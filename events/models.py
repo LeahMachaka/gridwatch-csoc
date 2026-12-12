@@ -64,6 +64,7 @@ class Device(models.Model):
         default=DeviceType.OTHER,
     )
     gateway_host = models.CharField(max_length=255)
+    gateway_ip = models.GenericIPAddressField(null=True, blank=True)
     firmware = models.CharField(max_length=20, blank=True)
     heartbeat_interval_seconds = models.PositiveIntegerField(
         default=60,

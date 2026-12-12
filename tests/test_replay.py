@@ -4,6 +4,7 @@ import sys
 from datetime import datetime
 from io import StringIO
 from pathlib import Path
+from unittest.mock import Mock
 
 import pytest
 import yaml
@@ -13,12 +14,27 @@ from django.core.management import call_command
 from events.detection.engine import get_engine, reset_engine
 from events.detection.state import MemoryWindowStore
 from events.device_health import check_devices
-from events.models import Alert, Device, Source, SourceType
+from events.models import Alert, Device, Event, Source, SourceType
 from events.sensors import process_sensor_message, validate_sensor_payload
+from events.structured import ingest_structured_records
 from events.tasks import process_raw_events
 
 REPLAY_DIR = Path(__file__).parent / "replay"
 SCENARIO_FILES = sorted((REPLAY_DIR / "scenarios").glob("*.yml"))
+ENDPOINT_SCENARIO_NAMES = (
+    "win_bruteforce",
+    "win_spraying",
+    "win_success_after_failures",
+    "win_log_cleared",
+    "win_scheduled_task",
+    "win_persistence",
+    "win_encoded_powershell",
+    "win_certutil_download",
+    "win_benign",
+    "fw_port_scan",
+    "fw_flood",
+    "fw_benign",
+)
 
 
 def load_scenario(path):
@@ -32,7 +48,7 @@ def _scenario_datetime(value):
 
 def _create_mixed_devices(scenario, scenario_path):
     devices = {}
-    for spec in scenario["devices"]:
+    for spec in scenario.get("devices", []):
         device_id = spec["device_id"]
         source = Source.objects.create(
             name=f"replay-{scenario_path.stem}-{device_id}",
@@ -43,6 +59,7 @@ def _create_mixed_devices(scenario, scenario_path):
             source=source,
             device_id=device_id,
             gateway_host=spec["gateway_host"],
+            gateway_ip=spec.get("gateway_ip"),
             site=spec["site"],
             location=spec["location"],
             heartbeat_interval_seconds=spec["heartbeat_interval_seconds"],
@@ -54,7 +71,19 @@ def _create_mixed_devices(scenario, scenario_path):
 
 def _process_mixed_scenario(scenario, scenario_path):
     devices = _create_mixed_devices(scenario, scenario_path)
-    linux_source = None
+    sources = {}
+
+    def get_source(source_type):
+        source = sources.get(source_type)
+        if source is None:
+            source = Source.objects.create(
+                name=f"replay-{scenario_path.stem}-{source_type}",
+                source_type=source_type,
+                token_hash="0" * 64,
+            )
+            sources[source_type] = source
+        return source
+
     log_path = REPLAY_DIR / "logs" / scenario["log"]
     for line in log_path.read_text(encoding="utf-8").splitlines():
         record = json.loads(line)
@@ -70,15 +99,58 @@ def _process_mixed_scenario(scenario, scenario_path):
                 _scenario_datetime(record["recv"]),
             )
         elif record["source"] == "linux_auth":
-            if linux_source is None:
-                linux_source = Source.objects.create(
-                    name=f"replay-{scenario_path.stem}-linux-auth",
-                    source_type=SourceType.LINUX_AUTH,
-                    token_hash="1" * 64,
-                )
             process_raw_events.delay(
-                linux_source.pk,
+                get_source(SourceType.LINUX_AUTH).pk,
                 [{"message": record["line"]}],
+            )
+        elif record["source"] in {"windows_security", "sysmon"}:
+            source_type = SourceType(record["source"])
+            repeat = record.get("repeat", 1)
+            if (
+                isinstance(repeat, bool)
+                or not isinstance(repeat, int)
+                or repeat < 1
+            ):
+                raise AssertionError(f"Invalid structured replay repeat: {record!r}")
+            ingest_structured_records(
+                get_source(source_type),
+                [record["record"]] * repeat,
+                _scenario_datetime(record["recv"]),
+            )
+        elif record["source"] == "firewall":
+            repeat = record.get("repeat", 1)
+            if (
+                isinstance(repeat, bool)
+                or not isinstance(repeat, int)
+                or repeat < 1
+            ):
+                raise AssertionError(f"Invalid firewall replay repeat: {record!r}")
+            line = record["line"]
+            ports = record.get("ports")
+            if ports is not None:
+                if not isinstance(ports, list) or not ports:
+                    raise AssertionError(f"Invalid firewall replay ports: {record!r}")
+                messages = []
+                for port in ports:
+                    if (
+                        isinstance(port, bool)
+                        or not isinstance(port, int)
+                        or not 1 <= port <= 65535
+                    ):
+                        raise AssertionError(
+                            f"Invalid firewall replay port: {record!r}"
+                        )
+                    prefix, separator, _ = line.rpartition("DPT=")
+                    if not separator:
+                        raise AssertionError(
+                            f"Firewall replay line lacks DPT: {record!r}"
+                        )
+                    messages.append(f"{prefix}DPT={port}")
+            else:
+                messages = [line]
+            process_raw_events.delay(
+                get_source(SourceType.FIREWALL).pk,
+                [{"message": message} for message in messages for _ in range(repeat)],
             )
         else:
             raise AssertionError(f"Unknown mixed replay record: {record!r}")
@@ -173,6 +245,30 @@ def test_sensor_scenario_generator_preserves_committed_files():
     assert [path.read_bytes() for path in generated_paths] == committed_bytes
 
 
+def test_endpoint_scenario_generator_preserves_committed_files():
+    generated_paths = [
+        path
+        for scenario_name in ENDPOINT_SCENARIO_NAMES
+        for path in (
+            REPLAY_DIR / "scenarios" / f"{scenario_name}.yml",
+            REPLAY_DIR / "logs" / f"{scenario_name}.jsonl",
+        )
+    ]
+    committed_bytes = [path.read_bytes() for path in generated_paths]
+
+    project_root = REPLAY_DIR.parent.parent
+    subprocess.run(
+        [
+            sys.executable,
+            str(project_root / "scripts" / "generate_endpoint_scenarios.py"),
+        ],
+        cwd=project_root,
+        check=True,
+    )
+
+    assert [path.read_bytes() for path in generated_paths] == committed_bytes
+
+
 def test_replay_log_command_groups_detections_without_database_writes():
     output = StringIO()
     call_command(
@@ -187,6 +283,41 @@ def test_replay_log_command_groups_detections_without_database_writes():
     assert "LNX-001" in text
     assert "src_ip=203.0.113.10,user=alice" in text
     assert "  4  2026-01-15T12:00:24+00:00  2026-01-15T12:00:42+00:00" in text
+
+
+def test_replay_log_uses_structured_ingestion_for_windows_records(
+    tmp_path,
+    monkeypatch,
+    settings,
+):
+    from events.management.commands import replay_log
+
+    settings.WINDOWS_ALLOWED_EVENTS = ["Security:4624"]
+    record = {
+        "Channel": "Security",
+        "EventID": 4624,
+        "Computer": "workstation-01",
+        "EventData": {
+            "TargetUserName": "analyst",
+            "LogonType": "2",
+        },
+    }
+    path = tmp_path / "windows-events.jsonl"
+    path.write_text(json.dumps(record) + "\n", encoding="utf-8")
+    ingest = Mock(wraps=replay_log.ingest_structured_records)
+    monkeypatch.setattr(replay_log, "ingest_structured_records", ingest)
+    output = StringIO()
+
+    call_command(
+        "replay_log",
+        str(path),
+        source_type="windows_security",
+        host="unused-host",
+        stdout=output,
+    )
+
+    ingest.assert_called_once()
+    assert "No detections." in output.getvalue()
 
 
 @pytest.mark.django_db(transaction=True)
@@ -208,3 +339,20 @@ def test_benign_scenarios_produce_no_alerts(
     _run_scenario(scenario_path, scenario, monkeypatch)
 
     assert Alert.objects.count() == 0
+    if scenario["name"] == "win_benign":
+        source = Source.objects.get(
+            name=f"replay-{scenario_path.stem}-windows_security"
+        )
+        assert Event.objects.filter(source=source).count() == 5
+        assert not Event.objects.filter(
+            source=source,
+            raw__contains='"EventID":4672',
+        ).exists()
+        assert not Event.objects.filter(
+            source=source,
+            raw__contains='"EventID":4688',
+        ).exists()
+        assert not Event.objects.filter(
+            source=source,
+            raw__contains='"EventID":1100',
+        ).exists()

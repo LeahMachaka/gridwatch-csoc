@@ -1,0 +1,27 @@
+id: WIN-007
+title: Member added to the local Administrators group
+description: Detects a user being added to the built-in local Administrators group.
+severity: high
+enabled: true
+attack:
+  technique_id: T1098
+  tactic: Persistence
+  name: Account Manipulation
+source_types:
+  - windows_security
+type: match
+match:
+  action: group_member_added
+  extra.group_sid: S-1-5-32-544
+group_by:
+  - host_or_device
+  - user
+suppress: 1h
+tags:
+  - windows
+  - privilege-change
+false_positives: An approved support or software installation task may add an account to the local Administrators group.
+recommendations:
+  - Identify the account added and the user who performed the change.
+  - Confirm the privilege change has an approved business purpose.
+  - Remove unauthorized membership and review activity by the added account.

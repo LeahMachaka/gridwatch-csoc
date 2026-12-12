@@ -48,7 +48,7 @@ For a VM-based Linux and Nginx log forwarding setup, see the [lab guide](docs/la
 
 ## Project status
 
-Phase 0 to 4 complete (real hardware integration pending)
+Phase 0 to 5 complete
 
 ## What works today
 
@@ -62,6 +62,10 @@ Phase 0 to 4 complete (real hardware integration pending)
 - Event search with filters and free-text matching.
 - Configurable event retention with a management command and scheduled purge.
 - A detection engine with sixteen YAML rules for Linux authentication, web access, physical sensor events, and cross-domain correlation.
+- Windows Security and Sysmon structured event collection, parser support, and rules.
+- UFW firewall parsing and port scan or blocked traffic rules.
+- A live replay command for measuring detections and time to detect.
+- A coverage page and Navigator layer export.
 - A replay harness with synthetic, recorded, and benign log scenarios.
 - Role-based access for viewers, analysts, and admins.
 - Alert triage with assignment, status transitions, and resolution notes.
@@ -73,7 +77,20 @@ Phase 0 to 4 complete (real hardware integration pending)
 - An attack results table in [docs/results.md](docs/results.md).
 - Physical monitoring design, sensor payloads, device checks, rules, simulator, and limitations in [docs/sensors.md](docs/sensors.md).
 - Detection rule formats, validation, replay workflows, and limitations in [docs/detection.md](docs/detection.md).
+- Log source collection, parser, rule, and reproduction notes in [docs/sources.md](docs/sources.md).
 - Role permissions and investigation workflows in [docs/workflow.md](docs/workflow.md).
+
+## Log sources
+
+- Linux authentication
+- Web access
+- Windows Security
+- Sysmon
+- Firewall
+- Physical sensor
+
+See [docs/sources.md](docs/sources.md) for collection, parser, rule, and
+reproduction notes.
 
 ## Physical infrastructure monitoring
 
@@ -95,6 +112,8 @@ These screenshot locations are reserved for captures from the application:
 
 ![Physical alert screenshot](docs/img/physical-alert.png)
 
+![Coverage page screenshot](docs/img/coverage-page.png)
+
 The screenshot files are not present in this checkout.
 
 ## Screenshots and sample report
@@ -110,3 +129,5 @@ This is an early-stage project, not a production-ready SIEM. Linux authenticatio
 - Free-text search uses substring matching and will not scale to very large volumes.
 - Fluent Bit uses the shipper's default buffering.
 - Detection engine limitations are documented in [docs/detection.md](docs/detection.md#limitations).
+
+Windows and firewall detection is validated on synthetic data only.

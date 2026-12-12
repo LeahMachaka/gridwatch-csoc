@@ -1,0 +1,35 @@
+id: WIN-003
+title: Successful logon after repeated failures
+description: Detects a human Windows logon after at least five failed logons for the same host and account within ten minutes.
+severity: critical
+enabled: true
+attack:
+  technique_id: T1110
+  tactic: Credential Access
+  name: Brute Force
+source_types:
+  - windows_security
+type: sequence
+group_by:
+  - host_or_device
+  - user
+window: 10m
+suppress: 30m
+tags:
+  - windows
+  - authentication
+  - brute-force
+steps:
+  - name: failures
+    count: 5
+    match:
+      action: login_failed
+  - name: success
+    match:
+      action: login_success
+      extra.human_logon: true
+false_positives: A legitimate user who mistypes a password several times before signing in may match this sequence.
+recommendations:
+  - Confirm the account owner and whether the successful sign-in was expected.
+  - Review source address, workstation, and surrounding authentication events.
+  - Reset credentials and revoke sessions if compromise is suspected.

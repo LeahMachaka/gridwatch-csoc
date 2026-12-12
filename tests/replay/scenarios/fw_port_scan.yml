@@ -1,0 +1,7 @@
+format: mixed
+name: fw_port_scan
+description: "One source has blocked traffic to twenty-five distinct ports."
+log: fw_port_scan.jsonl
+expect_alerts:
+  - rule_id: FW-001
+    group_key: "src_ip=198.51.100.77"

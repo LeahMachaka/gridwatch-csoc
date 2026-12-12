@@ -1,0 +1,9 @@
+format: mixed
+name: win_success_after_failures
+description: "Six failed logons are followed by a human logon success."
+log: win_success_after_failures.jsonl
+expect_alerts:
+  - rule_id: WIN-001
+    group_key: "host_or_device=WIN-LAB01,user=alice"
+  - rule_id: WIN-003
+    group_key: "host_or_device=WIN-LAB01,user=alice"

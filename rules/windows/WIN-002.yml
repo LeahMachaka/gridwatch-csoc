@@ -1,0 +1,30 @@
+id: WIN-002
+title: Password spraying against Windows
+description: Detects failed Windows logons against five or more distinct accounts from one source address within ten minutes.
+severity: high
+enabled: true
+attack:
+  technique_id: T1110.003
+  tactic: Credential Access
+  name: Password Spraying
+source_types:
+  - windows_security
+type: threshold
+match:
+  action: login_failed
+group_by:
+  - src_ip
+threshold:
+  count: 5
+  window: 10m
+  distinct: user
+suppress: 15m
+tags:
+  - windows
+  - authentication
+  - password-spraying
+false_positives: A shared workstation or automated identity service may attempt logons for several accounts from one address.
+recommendations:
+  - Review the targeted accounts and source address for coordinated activity.
+  - Check whether the source belongs to an approved identity service.
+  - Apply account protections and investigate any successful logons.

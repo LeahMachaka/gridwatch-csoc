@@ -5,7 +5,7 @@ severity: high
 enabled: true
 attack:
   technique_id: T1110
-  tactic: credential-access
+  tactic: Credential Access
   name: Brute Force
 source_types:
   - linux_auth

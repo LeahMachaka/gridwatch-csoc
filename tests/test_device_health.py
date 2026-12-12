@@ -26,7 +26,7 @@ MESSAGE = {
 }
 
 
-def create_device(*, last_seen=None, is_active=True):
+def create_device(*, last_seen=None, is_active=True, gateway_ip=None):
     source = Source.objects.create(
         name=f"device:{DEVICE_ID}",
         source_type=SourceType.SENSOR,
@@ -40,6 +40,7 @@ def create_device(*, last_seen=None, is_active=True):
         location="gate",
         device_type=Device.DeviceType.TILT_MOTION,
         gateway_host="gateway-01",
+        gateway_ip=gateway_ip,
         heartbeat_interval_seconds=60,
         last_seen=last_seen,
         is_active=is_active,
@@ -107,6 +108,19 @@ def test_device_just_above_threshold_creates_missed_heartbeat_event(settings):
         "missed_for_seconds": 181,
         "last_seen": (NOW - timedelta(seconds=181)).isoformat(),
     }
+
+
+@pytest.mark.django_db(transaction=True)
+def test_missed_heartbeat_event_includes_registered_gateway_ip(settings):
+    settings.DEVICE_MISSED_HEARTBEATS = 3
+    _, device = create_device(
+        last_seen=NOW - timedelta(seconds=181),
+        gateway_ip="198.51.100.10",
+    )
+
+    event = check_devices(NOW)[0]
+
+    assert event.extra["gateway_ip"] == "198.51.100.10"
 
 
 @pytest.mark.django_db(transaction=True)
@@ -251,9 +265,9 @@ def test_device_pages_render_with_and_without_devices_and_hide_secrets(
     device_url = reverse("device-detail", kwargs={"device_id": DEVICE_ID})
     assert client.get(device_url).status_code == 404
 
-    source, device = create_device()
+    source, device = create_device(gateway_ip="198.51.100.10")
     device.site = "<script>alert('site')</script>"
-    device.save(update_fields=["site"])
+    device.save(update_fields=["site", "gateway_ip"])
     Event.objects.create(
         event_time=NOW,
         domain=Event.Domain.PHYSICAL,
@@ -290,6 +304,8 @@ def test_device_pages_render_with_and_without_devices_and_hide_secrets(
     assert b"never reported" in device_list.content
     assert b"Battery" in detail.content
     assert b"Expected heartbeat interval" in detail.content
+    assert b"Gateway IP" in detail.content
+    assert b"198.51.100.10" in detail.content
     assert b"Baseline ranges" in detail.content
     assert b"Recent events" in detail.content
     assert b"Recent alerts" in detail.content

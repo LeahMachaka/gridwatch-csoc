@@ -1,0 +1,26 @@
+id: WIN-005
+title: Scheduled task created
+description: Detects creation of a scheduled task on a Windows host.
+severity: medium
+enabled: true
+attack:
+  technique_id: T1053.005
+  tactic: Persistence
+  name: Scheduled Task
+source_types:
+  - windows_security
+type: match
+match:
+  action: scheduled_task_created
+group_by:
+  - host_or_device
+  - user
+suppress: 10m
+tags:
+  - windows
+  - persistence
+false_positives: Software installation, approved administration, or system maintenance may create scheduled tasks.
+recommendations:
+  - Review the task name, task content, and creating account.
+  - Confirm the task is associated with approved software or maintenance.
+  - Inspect the task action and its execution history.

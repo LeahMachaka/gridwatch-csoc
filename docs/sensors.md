@@ -10,10 +10,12 @@ normalizes the message as an event, and sends it through the same event
 processing and detection pipeline as other sources.
 
 Each device has a registry record linked to one sensor source. The registry
-stores its device ID, site, location, device type, gateway host, heartbeat
-interval, and configured reading baselines. It also tracks its latest accepted
-sequence, boot ID, last-seen time, and health status. The source stores a hash
-of its authentication credential rather than the credential itself.
+stores its device ID, site, location, device type, gateway host, optional
+gateway IP address, heartbeat interval, and configured reading baselines. The
+gateway IP is registry metadata, not a sensor payload field. It also tracks its
+latest accepted sequence, boot ID, last-seen time, and health status. The source
+stores a hash of its authentication credential rather than the credential
+itself.
 
 Create a device and its source with the `create_device` management command:
 
@@ -24,6 +26,7 @@ python manage.py create_device \
   --location "Cabinet 1" \
   --type tilt_motion \
   --gateway-host edge-gateway \
+  --gateway-ip 198.51.100.10 \
   --heartbeat 60 \
   --baseline '{"tilt_deg":{"min":-10,"max":15}}'
 ```
@@ -120,7 +123,8 @@ registry. A value outside a configured range is accepted but marked with
 baseline violation metadata for detection. Baselines are not learned
 automatically. The gateway host is also taken from the registry, not trusted
 from the payload, and is attached to the normalized event as
-`extra.gateway_host`.
+`extra.gateway_host`. When configured, the registry's gateway IP is attached to
+sensor event metadata as `extra.gateway_ip`.
 
 ## Silence detection
 
@@ -128,7 +132,8 @@ The health task runs every 30 seconds and calls the device health check with the
 current time. A device is marked silent when elapsed time since its last
 accepted message is greater than its configured heartbeat interval multiplied
 by the missed-heartbeat setting, which defaults to three. The check creates a
-`heartbeat_missed` event for detection.
+`heartbeat_missed` event for detection. When the device has a registered
+gateway IP, this health event also includes `extra.gateway_ip`.
 
 This check uses the clock because silence is the absence of a message. There is
 no incoming event to trigger a rule at the moment a device stops reporting, so
@@ -138,7 +143,7 @@ processing itself uses the received time supplied by the API.
 
 ## Physical and cross-domain rules
 
-The seven `PHY` rules and the cross-domain `XDM` rule are enabled built-in
+The seven `PHY` rules and both cross-domain `XDM` rules are enabled built-in
 rules. Physical rules currently have no attack technique mapping.
 
 | ID | Title | Severity | Description |
@@ -151,6 +156,7 @@ rules. Physical rules currently have no attack technique mapping.
 | PHY-006 | Repeated sensor message loss | Medium | Alerts on at least three sequence gaps from one device within fifteen minutes. |
 | PHY-007 | Device clock drift | Medium | Alerts when a device timestamp exceeds the configured drift tolerance. |
 | XDM-001 | Physical tamper followed by a login on the gateway host | Critical | Alerts when a tamper event is followed by a successful login on the associated gateway within ten minutes. |
+| XDM-002 | Gateway network scan followed by device silence | High | Alerts when at least fifteen blocked firewall events to a gateway are followed by silence from a registered device on that gateway within ten minutes. |
 
 ### Cross-domain gateway linking
 
@@ -169,8 +175,14 @@ rules. Physical rules currently have no attack technique mapping.
    rule creates an alert.
 
 The host name must be consistent in the device registry and the authentication
-log. The rule does not infer a relationship from site, IP address, or a
+log. `XDM-001` does not infer a relationship from site, IP address, or a
 similar-looking name.
+
+`XDM-002` links a firewall scan to device silence using the registered gateway
+IP. It groups blocked firewall events by `dst_ip`, then compares that value
+with `extra.gateway_ip` on the device's `heartbeat_missed` event. Both steps
+use the `gateway_ip` group label. The gateway IP must be configured on the
+device registry entry; missing addresses do not correlate.
 
 ## Simulator
 

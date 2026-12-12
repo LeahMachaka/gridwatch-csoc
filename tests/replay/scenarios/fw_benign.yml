@@ -1,0 +1,5 @@
+format: mixed
+name: fw_benign
+description: "Isolated blocked connections from separate sources and allowed traffic."
+log: fw_benign.jsonl
+expect_alerts: []

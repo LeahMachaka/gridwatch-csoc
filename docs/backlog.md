@@ -2,6 +2,17 @@
 
 Ideas outside the locked scope go here, not into code.
 
+- Run live labs (a Windows host with Sysmon and Fluent Bit, a UFW host, and the real ESP32 node) when a stable lab machine is available, and add real results next to the synthetic ones.
+- Add Sigma rule import.
+- Add pfSense or OPNsense syslog parsing.
+- Add Windows event 4688 with command line auditing.
+- Add more Sysmon events (network connections, file creation, registry changes).
+- Add Windows Event Forwarding instead of an agent.
+- Add a Navigator layer import to track gaps.
+- Add configurable allowlists in the UI.
+- Add Linux auditd as a source.
+- Add learned baselines.
+
 - Connect the prototype ESP32 node to the sensor API (firmware, wiring notes, a real tamper test, and update docs/results.md with real results).
 - Add an MQTT adapter that feeds the same event pipeline.
 - Add per-message HMAC signing with a replay window.

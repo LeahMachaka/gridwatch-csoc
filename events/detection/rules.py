@@ -11,6 +11,22 @@ from events.detection.matcher import EventMatcher, MatchValidationError, compile
 from events.models import SourceType
 
 _TECHNIQUE_ID = re.compile(r"^T\d{4}(?:\.\d{3})?$")
+ATTACK_TACTICS = (
+    "Reconnaissance",
+    "Resource Development",
+    "Initial Access",
+    "Execution",
+    "Persistence",
+    "Privilege Escalation",
+    "Defense Evasion",
+    "Credential Access",
+    "Discovery",
+    "Lateral Movement",
+    "Collection",
+    "Command and Control",
+    "Exfiltration",
+    "Impact",
+)
 _DURATION = re.compile(r"^(\d+)([smh])$")
 _DURATION_MULTIPLIERS = {"s": 1, "m": 60, "h": 3600}
 _SEVERITIES = {"low", "medium", "high", "critical"}
@@ -154,9 +170,15 @@ def _validate_attack(value: Any) -> AttackMapping:
             "attack.technique_id",
             "must match T followed by four digits and an optional . plus three digits.",
         )
+    tactic = _text(value["tactic"], "attack.tactic")
+    if tactic not in ATTACK_TACTICS:
+        raise _error(
+            "attack.tactic",
+            "must be one of the Enterprise ATT&CK tactic names.",
+        )
     return AttackMapping(
         technique_id=technique_id,
-        tactic=_text(value["tactic"], "attack.tactic"),
+        tactic=tactic,
         name=_text(value["name"], "attack.name"),
     )
 

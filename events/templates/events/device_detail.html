@@ -16,6 +16,7 @@
     <dt>Location</dt><dd>{{ device.location }}</dd>
     <dt>Type</dt><dd>{{ device.get_device_type_display }}</dd>
     <dt>Gateway host</dt><dd>{{ device.gateway_host }}</dd>
+    <dt>Gateway IP</dt><dd>{{ device.gateway_ip|default:"Unknown" }}</dd>
     <dt>Status</dt><dd>{{ device.display_status }}</dd>
     <dt>Last seen (UTC)</dt>
     <dd>
