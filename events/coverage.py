@@ -146,7 +146,7 @@ def build_navigator_layer(coverage=None):
         for technique in tactic["techniques"]:
             entry = techniques.setdefault(
                 technique["id"],
-                {},
+                {"rules": {}},
             )
             for rule in technique["rules"]:
                 entry["rules"][rule["id"]] = rule

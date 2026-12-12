@@ -8,7 +8,7 @@ from django.contrib.auth.models import Group
 from django.urls import reverse
 from django.utils import timezone
 
-from events.coverage import ATTACK_TACTICS, build_coverage
+from events.coverage import ATTACK_TACTICS, build_coverage, build_navigator_layer
 from events.detection.rules import RuleValidationError, _validate_attack
 from events.models import Alert
 
@@ -67,6 +67,41 @@ def test_custom_rules_are_listed_separately():
         for rule in technique["rules"]
     }
     assert not custom_ids & mapped_ids
+
+
+def test_navigator_layer_handles_single_multiple_and_custom_rules():
+    coverage = {
+        "tactics": [
+            {
+                "name": "Initial Access",
+                "techniques": [
+                    {
+                        "id": "T1190",
+                        "rules": [{"id": "WEB-002"}, {"id": "WEB-003"}],
+                    },
+                    {"id": "T1204", "rules": [{"id": "WEB-004"}]},
+                ],
+            }
+        ],
+        "custom_rules": [{"id": "PHY-001"}],
+    }
+
+    layer = build_navigator_layer(coverage)
+    entries = {item["techniqueID"]: item for item in layer["techniques"]}
+
+    assert layer["versions"]["layer"] == "4.5"
+    assert entries == {
+        "T1190": {
+            "techniqueID": "T1190",
+            "score": 2,
+            "comment": "Mapped rules: WEB-002, WEB-003",
+        },
+        "T1204": {
+            "techniqueID": "T1204",
+            "score": 1,
+            "comment": "Mapped rules: WEB-004",
+        },
+    }
 
 
 @pytest.mark.django_db

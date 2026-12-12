@@ -2,7 +2,6 @@ import ipaddress
 import json
 from typing import Any
 
-
 STRING_INSERT_FIELDS = {
     4624: (
         "SubjectUserSid",

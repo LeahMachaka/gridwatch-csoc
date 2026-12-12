@@ -49,7 +49,7 @@ def write_threshold_rule(directory, rule_id="ALERT-001", suppress="10m"):
         "severity": "high",
         "attack": {
             "technique_id": "T1110",
-            "tactic": "credential-access",
+            "tactic": "Credential Access",
             "name": "Brute Force",
         },
         "source_types": ["linux_auth"],
