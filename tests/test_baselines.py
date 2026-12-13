@@ -154,8 +154,8 @@ def test_unusual_hour_and_new_address_deviations_and_checkpoint():
     linux = _source("linux", SourceType.LINUX_AUTH)
     hours = [0] * 24
     hours[3] = 1
-    hours[12] = 20
-    _profile(logins=21, hours=hours, ips={"192.0.2.1": 21})
+    hours[12] = 50
+    _profile(logins=51, hours=hours, ips={"192.0.2.1": 51})
     unusual = _event(
         linux,
         event_time=NOW.replace(hour=3),

@@ -275,8 +275,8 @@ def _bucket_counts(source_type, history_start, last_complete_end, bucket_delta):
         )
         .annotate(
             bucket=Func(
-                F("event_time"),
                 Value(bucket_delta, output_field=DurationField()),
+                F("event_time"),
                 Value(EPOCH, output_field=DateTimeField()),
                 function="date_bin",
                 output_field=DateTimeField(),
@@ -294,11 +294,19 @@ def _bucket_counts(source_type, history_start, last_complete_end, bucket_delta):
     return counts
 
 
-def _volume_deviation(source_type, action, bucket_start, count, median_value, threshold):
+def _volume_deviation(
+    source_type,
+    action,
+    bucket_start,
+    count,
+    median_value,
+    threshold,
+):
     raw = (
         "baseline deviation: "
         f"source_type={source_type} action={action} count={count} "
-        f"median={median_value:.2f} threshold={threshold:.2f}"
+        f"median={median_value:.2f} "
+        f"threshold={threshold:.2f}"
     )
     return Event.objects.create(
         event_time=bucket_start + timedelta(

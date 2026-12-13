@@ -7,9 +7,9 @@ from django.core.management import call_command
 from django.urls import reverse
 
 from events.health import (
+    LAGS_KEY,
     LAST_LAG_KEY,
     LAST_PING_KEY,
-    LAGS_KEY,
     check_queue,
     check_sources,
     record_worker_lag,
