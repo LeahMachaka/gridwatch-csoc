@@ -45,6 +45,7 @@ from events.forms import (
     CasePromoteForm,
     CaseStatusForm,
 )
+from events.health import snapshot
 from events.ingest import enqueue_raw_events
 from events.mixins import RolePermissionMixin
 from events.models import (
@@ -190,6 +191,36 @@ class EventDetailView(RolePermissionMixin, DetailView):
             for field in self.object._meta.fields
         ]
         return context
+
+
+class SystemHealthView(RolePermissionMixin, View):
+    required_permissions = ("events.view_system_health",)
+    template_name = "events/system_health.html"
+
+    def get(self, request):
+        data = snapshot(timezone.now())
+        worker_ok = (
+            data["worker_ping_age"] is not None
+            and data["worker_ping_age"] <= settings.WORKER_PING_STALE_SECONDS
+        )
+        queue_ok = (
+            data["queue_depth"] is not None
+            and data["queue_depth"] < settings.QUEUE_BACKLOG_THRESHOLD
+        )
+        context = {
+            **data,
+            "components": {
+                "database": data["database_ok"],
+                "redis": data["redis_ok"],
+                "worker": worker_ok,
+                "queue": queue_ok,
+            },
+            "hourly_chart_svg": render_bar_chart(
+                data["hourly_events"],
+                label="Events per hour",
+            ),
+        }
+        return render(request, self.template_name, context)
 
 
 class CoverageView(RolePermissionMixin, View):

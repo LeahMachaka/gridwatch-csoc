@@ -33,6 +33,7 @@ def test_role_groups_exist_with_expected_permissions():
             "events.change_case",
             "events.add_casenote",
             "events.export_report",
+            "events.view_system_health",
         },
         "Admin": {
             "events.view_event",
@@ -46,6 +47,7 @@ def test_role_groups_exist_with_expected_permissions():
             "events.change_case",
             "events.add_casenote",
             "events.export_report",
+            "events.view_system_health",
         },
     }
     assert {

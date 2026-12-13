@@ -1,0 +1,7 @@
+format: mixed
+name: health_worker_lag
+description: A worker execution exceeds the lag threshold.
+log: health_worker_lag.jsonl
+expect_alerts:
+- rule_id: SYS-003
+  group_key: host_or_device=gridwatch

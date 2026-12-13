@@ -1,0 +1,24 @@
+id: BASE-002
+title: Login from a new source address
+description: Baselines are learned statistics from stored history, rule based, with no machine learning. Detects a login from a source address absent from the user's mature login profile.
+severity: medium
+enabled: true
+attack:
+  technique_id: T1078
+  tactic: Initial Access
+  name: Valid Accounts
+source_types:
+  - internal
+type: match
+match:
+  action: login_new_source_ip
+group_by:
+  - user
+  - src_ip
+suppress: 6h
+tags:
+  - baseline
+false_positives: A legitimate user may connect from a new workstation, VPN, or mobile network.
+recommendations:
+  - Verify the source address with the account owner.
+  - Review other activity from the same source address.

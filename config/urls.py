@@ -24,6 +24,7 @@ from events.views import (
     DeviceListView,
     IngestView,
     SensorIngestView,
+    SystemHealthView,
 )
 
 urlpatterns = [
@@ -35,6 +36,7 @@ urlpatterns = [
     path("accounts/logout/", auth_views.LogoutView.as_view(), name="logout"),
     path("dashboard/", DashboardView.as_view(), name="dashboard"),
     path("coverage/", CoverageView.as_view(), name="coverage"),
+    path("system/", SystemHealthView.as_view(), name="system-health"),
     path(
         "coverage/navigator.json",
         CoverageNavigatorView.as_view(),

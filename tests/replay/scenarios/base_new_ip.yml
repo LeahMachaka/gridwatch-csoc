@@ -1,0 +1,7 @@
+format: mixed
+name: base_new_ip
+description: A mature login profile detects a new source address.
+log: base_new_ip.jsonl
+expect_alerts:
+- rule_id: BASE-002
+  group_key: user=alice,src_ip=198.51.100.99

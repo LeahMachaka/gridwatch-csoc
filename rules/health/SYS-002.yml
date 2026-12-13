@@ -1,0 +1,20 @@
+id: SYS-002
+title: Processing queue backlog
+description: The worker that runs these checks cannot report its own death. This rule detects a Celery queue depth above the configured threshold. Use /health/deep/ for external monitoring.
+severity: high
+enabled: true
+source_types:
+  - internal
+type: match
+match:
+  action: queue_backlog
+group_by:
+  - host_or_device
+suppress: 30m
+tags:
+  - self-health
+false_positives: A planned burst of ingestion can temporarily raise queue depth.
+recommendations:
+  - Check worker availability and recent task failures.
+  - Review queue depth and ingestion volume.
+  - Scale or restart workers if the backlog persists.

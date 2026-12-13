@@ -1,0 +1,20 @@
+id: SYS-001
+title: Log source stopped reporting
+description: The worker that runs these checks cannot report its own death. This rule detects a monitored log source that exceeded its silence threshold. Use /health/deep/ for external monitoring.
+severity: high
+enabled: true
+source_types:
+  - internal
+type: match
+match:
+  action: collector_silent
+group_by:
+  - host_or_device
+suppress: 1h
+tags:
+  - self-health
+false_positives: A source may be intentionally paused during maintenance or collection changes.
+recommendations:
+  - Check the source collector and network path.
+  - Confirm whether monitoring was intentionally paused.
+  - Review the source last-seen time and recent ingest errors.

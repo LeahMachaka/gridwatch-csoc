@@ -1,0 +1,9 @@
+{"source":"linux_auth","line":"2026-01-10T10:00:00Z NetworkSec-Lab sshd[100]: Accepted password for bob from 203.0.113.10 port 5000 ssh2"}
+{"source":"linux_auth","line":"2026-01-11T10:00:00Z NetworkSec-Lab sshd[100]: Accepted password for bob from 203.0.113.10 port 5000 ssh2"}
+{"source":"linux_auth","line":"2026-01-12T10:00:00Z NetworkSec-Lab sshd[100]: Accepted password for bob from 203.0.113.10 port 5000 ssh2"}
+{"source":"linux_auth","line":"2026-01-13T10:00:00Z NetworkSec-Lab sshd[100]: Accepted password for bob from 203.0.113.10 port 5000 ssh2"}
+{"source":"linux_auth","line":"2026-01-14T10:00:00Z NetworkSec-Lab sshd[100]: Accepted password for bob from 203.0.113.10 port 5000 ssh2"}
+{"baseline_update":"2026-01-15T03:10:00Z"}
+{"source":"linux_auth","line":"2026-01-15T03:10:00Z NetworkSec-Lab sshd[100]: Accepted password for bob from 203.0.113.10 port 5000 ssh2"}
+{"source":"linux_auth","line":"2026-01-15T10:00:00Z NetworkSec-Lab sshd[100]: Accepted password for bob from 198.51.100.99 port 5000 ssh2"}
+{"baseline_scan":"2026-01-15T10:01:00Z"}
