@@ -1,0 +1,184 @@
+{
+  "generated_at": "2026-12-13T17:27:22Z",
+  "scenarios": [
+    {
+      "detected": true,
+      "events_posted": 8,
+      "expected_rules": [],
+      "failed": false,
+      "notes": "Synthetic replay completed.",
+      "scenario": "fw_benign",
+      "source_types": [
+        "firewall"
+      ],
+      "time_to_detect": null,
+      "unexpected_alerts": []
+    },
+    {
+      "detected": true,
+      "events_posted": 120,
+      "expected_rules": [
+        "FW-002"
+      ],
+      "failed": false,
+      "notes": "Synthetic replay completed.",
+      "scenario": "fw_flood",
+      "source_types": [
+        "firewall"
+      ],
+      "time_to_detect": 1.376,
+      "unexpected_alerts": []
+    },
+    {
+      "detected": true,
+      "events_posted": 25,
+      "expected_rules": [
+        "FW-001"
+      ],
+      "failed": false,
+      "notes": "Synthetic replay completed.",
+      "scenario": "fw_port_scan",
+      "source_types": [
+        "firewall"
+      ],
+      "time_to_detect": 0.181,
+      "unexpected_alerts": []
+    },
+    {
+      "detected": true,
+      "events_posted": 11,
+      "expected_rules": [],
+      "failed": false,
+      "notes": "Synthetic replay completed.",
+      "scenario": "win_benign",
+      "source_types": [
+        "sysmon",
+        "windows_security"
+      ],
+      "time_to_detect": null,
+      "unexpected_alerts": []
+    },
+    {
+      "detected": true,
+      "events_posted": 8,
+      "expected_rules": [
+        "WIN-001"
+      ],
+      "failed": false,
+      "notes": "Synthetic replay completed.",
+      "scenario": "win_bruteforce",
+      "source_types": [
+        "windows_security"
+      ],
+      "time_to_detect": 0.11,
+      "unexpected_alerts": []
+    },
+    {
+      "detected": true,
+      "events_posted": 1,
+      "expected_rules": [
+        "WIN-009"
+      ],
+      "failed": false,
+      "notes": "Synthetic replay completed.",
+      "scenario": "win_certutil_download",
+      "source_types": [
+        "sysmon"
+      ],
+      "time_to_detect": 0.072,
+      "unexpected_alerts": []
+    },
+    {
+      "detected": true,
+      "events_posted": 1,
+      "expected_rules": [
+        "WIN-008"
+      ],
+      "failed": false,
+      "notes": "Synthetic replay completed.",
+      "scenario": "win_encoded_powershell",
+      "source_types": [
+        "sysmon"
+      ],
+      "time_to_detect": 0.077,
+      "unexpected_alerts": []
+    },
+    {
+      "detected": true,
+      "events_posted": 1,
+      "expected_rules": [
+        "WIN-004"
+      ],
+      "failed": false,
+      "notes": "Synthetic replay completed.",
+      "scenario": "win_log_cleared",
+      "source_types": [
+        "windows_security"
+      ],
+      "time_to_detect": 0.094,
+      "unexpected_alerts": []
+    },
+    {
+      "detected": true,
+      "events_posted": 2,
+      "expected_rules": [
+        "WIN-006",
+        "WIN-007"
+      ],
+      "failed": false,
+      "notes": "Synthetic replay completed.",
+      "scenario": "win_persistence",
+      "source_types": [
+        "windows_security"
+      ],
+      "time_to_detect": 0.124,
+      "unexpected_alerts": []
+    },
+    {
+      "detected": true,
+      "events_posted": 1,
+      "expected_rules": [
+        "WIN-005"
+      ],
+      "failed": false,
+      "notes": "Synthetic replay completed.",
+      "scenario": "win_scheduled_task",
+      "source_types": [
+        "windows_security"
+      ],
+      "time_to_detect": 0.073,
+      "unexpected_alerts": []
+    },
+    {
+      "detected": true,
+      "events_posted": 7,
+      "expected_rules": [
+        "WIN-002"
+      ],
+      "failed": false,
+      "notes": "Synthetic replay completed.",
+      "scenario": "win_spraying",
+      "source_types": [
+        "windows_security"
+      ],
+      "time_to_detect": 0.102,
+      "unexpected_alerts": []
+    },
+    {
+      "detected": true,
+      "events_posted": 7,
+      "expected_rules": [
+        "WIN-001",
+        "WIN-003"
+      ],
+      "failed": false,
+      "notes": "Synthetic replay completed.",
+      "scenario": "win_success_after_failures",
+      "source_types": [
+        "windows_security"
+      ],
+      "time_to_detect": 0.137,
+      "unexpected_alerts": []
+    }
+  ]
+}
