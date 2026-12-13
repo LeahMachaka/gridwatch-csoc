@@ -28,6 +28,9 @@ def _link_evidence(alert: Alert, detection: Detection, *, limit: int) -> None:
     triggering_id = detection.triggering_event.pk
     if triggering_id not in event_ids:
         event_ids.append(triggering_id)
+    related_id = detection.triggering_event.extra.get("related_event_id")
+    if related_id is not None and related_id not in event_ids:
+        event_ids.append(related_id)
 
     evidence = list(
         Event.objects.filter(pk__in=event_ids)

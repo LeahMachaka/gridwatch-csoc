@@ -7,10 +7,10 @@ Every log source is parsed into this one schema so that detection rules and sear
 | `event_time` | datetime UTC | Yes | Time the event occurred. | `2026-11-04T18:25:00Z` |
 | `ingest_time` | datetime UTC | No, set by the server | Time the server received the event. | `2026-11-04T18:25:02Z` |
 | `domain` | string | Yes | Event domain. Allowed values: `it`, `physical`. | `it` |
-| `source_type` | string | Yes | Source format or collector type. Allowed values: `linux_auth`, `web_access`, `windows_security`, `sysmon`, `firewall`, `sensor`. | `linux_auth` |
+| `source_type` | string | Yes | Source format or collector type. Allowed values: `linux_auth`, `web_access`, `windows_security`, `sysmon`, `firewall`, `sensor`, `internal`. | `linux_auth` |
 | `host_or_device` | string | Yes | Name or identifier of the originating host or device. | `server-01` |
 | `category` | string | Yes | Broad event category. Allowed values: `authentication`, `web`, `process`, `network`, `device_health`, `device_activity`, `tamper`, `system`. | `authentication` |
-| `action` | string | Yes | Specific event action. Sensor actions include `heartbeat`, `boot`, `tilt`, `motion`, and `tamper`. | `login_failed` |
+| `action` | string | Yes | Specific event action. Sensor actions include `heartbeat`, `boot`, `tilt`, `motion`, and `tamper`. Baseline actions include `login_unusual_hour`, `login_new_source_ip`, `volume_spike`, and `volume_drop`. | `login_failed` |
 | `outcome` | string | Yes | Result of the action. Allowed values: `success`, `failure`, `unknown`. | `failure` |
 | `user` | string | No | User associated with the event. | `admin` |
 | `src_ip` | IP address | No | Source IP address, when available. | `192.0.2.10` |

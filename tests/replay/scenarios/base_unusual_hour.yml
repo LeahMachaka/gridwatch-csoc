@@ -1,0 +1,7 @@
+format: mixed
+name: base_unusual_hour
+description: A mature login profile detects an unusual hour.
+log: base_unusual_hour.jsonl
+expect_alerts:
+- rule_id: BASE-001
+  group_key: user=alice

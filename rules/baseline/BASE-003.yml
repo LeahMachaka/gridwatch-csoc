@@ -1,0 +1,19 @@
+id: BASE-003
+title: Event volume spike
+description: Baselines are learned statistics from stored history, rule based, with no machine learning. Detects a source type whose last complete event volume exceeds its mature history threshold.
+severity: medium
+enabled: true
+source_types:
+  - internal
+type: match
+match:
+  action: volume_spike
+group_by:
+  - extra.source_type
+suppress: 30m
+tags:
+  - baseline
+false_positives: Planned collection bursts or a temporary increase in monitored activity can exceed the learned range.
+recommendations:
+  - Confirm whether a scheduled job or collection change explains the increase.
+  - Review source health and downstream ingestion capacity.

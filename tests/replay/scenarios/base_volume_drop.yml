@@ -1,0 +1,7 @@
+format: mixed
+name: base_volume_drop
+description: An empty complete bucket produces a volume drop.
+log: base_volume_drop.jsonl
+expect_alerts:
+- rule_id: BASE-004
+  group_key: extra.source_type=web_access

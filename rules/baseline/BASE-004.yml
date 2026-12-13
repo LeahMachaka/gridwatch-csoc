@@ -1,0 +1,19 @@
+id: BASE-004
+title: Event volume drop
+description: Baselines are learned statistics from stored history, rule based, with no machine learning. Detects a source type with no events in the last complete bucket after a mature volume baseline.
+severity: high
+enabled: true
+source_types:
+  - internal
+type: match
+match:
+  action: volume_drop
+group_by:
+  - extra.source_type
+suppress: 30m
+tags:
+  - baseline
+false_positives: Planned collection pauses or maintenance windows may cause a temporary drop in event volume.
+recommendations:
+  - Confirm whether collection was paused for maintenance.
+  - Check source connectivity and collector health.

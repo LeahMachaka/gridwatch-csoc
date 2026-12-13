@@ -1,0 +1,5 @@
+format: mixed
+name: base_immature
+description: An immature profile does not produce deviations.
+log: base_immature.jsonl
+expect_alerts: []

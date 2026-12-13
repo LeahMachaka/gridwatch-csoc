@@ -15,6 +15,7 @@ class SourceType(models.TextChoices):
     SYSMON = "sysmon", "Sysmon"
     FIREWALL = "firewall", "Firewall"
     SENSOR = "sensor", "Sensor"
+    INTERNAL = "internal", "Internal"
 
 
 class Source(models.Model):
@@ -27,6 +28,22 @@ class Source(models.Model):
 
     def __str__(self):
         return self.name
+
+
+class BaselineProfile(models.Model):
+    kind = models.CharField(max_length=64)
+    entity = models.CharField(max_length=255)
+    data = models.JSONField(default=dict)
+    sample_count = models.PositiveIntegerField(default=0)
+    computed_at = models.DateTimeField()
+
+    class Meta:
+        unique_together = ("kind", "entity")
+
+
+class ScanCheckpoint(models.Model):
+    name = models.CharField(max_length=64, unique=True)
+    last_id = models.BigIntegerField(default=0)
 
 
 class Device(models.Model):

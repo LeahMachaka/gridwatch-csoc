@@ -17,4 +17,16 @@ app.conf.beat_schedule = {
         "task": "events.tasks.check_device_health",
         "schedule": 30.0,
     },
+    "update-baselines-hourly": {
+        "task": "events.tasks.update_baselines",
+        "schedule": 3600.0,
+    },
+    "scan-logins-every-60-seconds": {
+        "task": "events.tasks.scan_logins",
+        "schedule": 60.0,
+    },
+    "check-volume-every-5-minutes": {
+        "task": "events.tasks.check_volume_task",
+        "schedule": 300.0,
+    },
 }

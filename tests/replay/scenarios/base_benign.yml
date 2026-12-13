@@ -1,0 +1,5 @@
+format: mixed
+name: base_benign
+description: A normal login does not produce a deviation.
+log: base_benign.jsonl
+expect_alerts: []

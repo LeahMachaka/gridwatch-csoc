@@ -5,6 +5,11 @@ from celery import shared_task
 from django.conf import settings
 from django.utils import timezone
 
+from events.baselines import (
+    check_volume,
+    scan_new_logins,
+    update_login_profiles,
+)
 from events.detection.alerts import persist_detection
 from events.detection.engine import get_engine
 from events.device_health import check_devices
@@ -23,6 +28,21 @@ def purge_events() -> int:
 @shared_task
 def check_device_health() -> int:
     return len(check_devices(timezone.now()))
+
+
+@shared_task
+def update_baselines() -> int:
+    return update_login_profiles(timezone.now())
+
+
+@shared_task
+def scan_logins() -> int:
+    return scan_new_logins()
+
+
+@shared_task
+def check_volume_task() -> int:
+    return check_volume(timezone.now())
 
 
 @shared_task

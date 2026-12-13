@@ -1,0 +1,23 @@
+id: BASE-001
+title: Login at an unusual hour
+description: Baselines are learned statistics from stored history, rule based, with no machine learning. Detects a login at an hour that is rare in the user's mature login profile.
+severity: medium
+enabled: true
+attack:
+  technique_id: T1078
+  tactic: Initial Access
+  name: Valid Accounts
+source_types:
+  - internal
+type: match
+match:
+  action: login_unusual_hour
+group_by:
+  - user
+suppress: 6h
+tags:
+  - baseline
+false_positives: A legitimate login may occur at an unusual hour during scheduled maintenance or an emergency response.
+recommendations:
+  - Confirm whether the login was expected during the observed hour.
+  - Review the user's recent authentication activity and source addresses.

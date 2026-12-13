@@ -1,0 +1,7 @@
+format: mixed
+name: base_volume_spike
+description: A bucket above the learned volume range produces a spike.
+log: base_volume_spike.jsonl
+expect_alerts:
+- rule_id: BASE-003
+  group_key: extra.source_type=web_access

@@ -1,7 +1,7 @@
 import json
 import subprocess
 import sys
-from datetime import datetime
+from datetime import datetime, timedelta
 from io import StringIO
 from pathlib import Path
 from unittest.mock import Mock
@@ -11,6 +11,7 @@ import yaml
 from django.conf import settings
 from django.core.management import call_command
 
+from events.baselines import check_volume, scan_new_logins, update_login_profiles
 from events.detection.engine import get_engine, reset_engine
 from events.detection.state import MemoryWindowStore
 from events.device_health import check_devices
@@ -34,6 +35,14 @@ ENDPOINT_SCENARIO_NAMES = (
     "fw_port_scan",
     "fw_flood",
     "fw_benign",
+)
+BASELINE_SCENARIO_NAMES = (
+    "base_unusual_hour",
+    "base_new_ip",
+    "base_immature",
+    "base_benign",
+    "base_volume_spike",
+    "base_volume_drop",
 )
 
 
@@ -87,7 +96,13 @@ def _process_mixed_scenario(scenario, scenario_path):
     log_path = REPLAY_DIR / "logs" / scenario["log"]
     for line in log_path.read_text(encoding="utf-8").splitlines():
         record = json.loads(line)
-        if "health_check" in record:
+        if "baseline_update" in record:
+            update_login_profiles(_scenario_datetime(record["baseline_update"]))
+        elif "baseline_scan" in record:
+            scan_new_logins()
+        elif "volume_check" in record:
+            check_volume(_scenario_datetime(record["volume_check"]))
+        elif "health_check" in record:
             check_devices(_scenario_datetime(record["health_check"]))
         elif record["source"] == "sensor":
             _, source = devices[record["device"]]
@@ -102,6 +117,40 @@ def _process_mixed_scenario(scenario, scenario_path):
             process_raw_events.delay(
                 get_source(SourceType.LINUX_AUTH).pk,
                 [{"message": record["line"]}],
+            )
+        elif record["source"] == "web_access":
+            repeat = record.get("repeat", 1)
+            if (
+                isinstance(repeat, bool)
+                or not isinstance(repeat, int)
+                or repeat < 1
+            ):
+                raise AssertionError(f"Invalid web replay repeat: {record!r}")
+            bucket_count = record.get("bucket_count", 1)
+            bucket_minutes = record.get("bucket_minutes", 0)
+            if (
+                isinstance(bucket_count, bool)
+                or not isinstance(bucket_count, int)
+                or bucket_count < 1
+                or isinstance(bucket_minutes, bool)
+                or not isinstance(bucket_minutes, int)
+                or bucket_minutes < 0
+            ):
+                raise AssertionError(
+                    f"Invalid web replay bucket settings: {record!r}"
+                )
+            start = _scenario_datetime(record["line"].split(" ", 1)[0])
+            messages = []
+            for bucket in range(bucket_count):
+                timestamp = start + timedelta(minutes=bucket * bucket_minutes)
+                timestamp_text = timestamp.isoformat().replace("+00:00", "Z")
+                line = record["line"].split(" ", 1)[1]
+                messages.extend(
+                    [{"message": f"{timestamp_text} {line}"}] * repeat
+                )
+            process_raw_events.delay(
+                get_source(SourceType.WEB_ACCESS).pk,
+                messages,
             )
         elif record["source"] in {"windows_security", "sysmon"}:
             source_type = SourceType(record["source"])
@@ -261,6 +310,30 @@ def test_endpoint_scenario_generator_preserves_committed_files():
         [
             sys.executable,
             str(project_root / "scripts" / "generate_endpoint_scenarios.py"),
+        ],
+        cwd=project_root,
+        check=True,
+    )
+
+    assert [path.read_bytes() for path in generated_paths] == committed_bytes
+
+
+def test_baseline_scenario_generator_preserves_committed_files():
+    generated_paths = [
+        path
+        for scenario_name in BASELINE_SCENARIO_NAMES
+        for path in (
+            REPLAY_DIR / "scenarios" / f"{scenario_name}.yml",
+            REPLAY_DIR / "logs" / f"{scenario_name}.jsonl",
+        )
+    ]
+    committed_bytes = [path.read_bytes() for path in generated_paths]
+
+    project_root = REPLAY_DIR.parent.parent
+    subprocess.run(
+        [
+            sys.executable,
+            str(project_root / "scripts" / "generate_baseline_scenarios.py"),
         ],
         cwd=project_root,
         check=True,
