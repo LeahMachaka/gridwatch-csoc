@@ -17,6 +17,7 @@ ROLE_PERMISSIONS = {
         "events.change_case",
         "events.add_casenote",
         "events.export_report",
+        "events.view_system_health",
     ],
     "Admin": [
         "events.view_event",
@@ -30,6 +31,7 @@ ROLE_PERMISSIONS = {
         "events.export_report",
         "events.view_case",
         "events.view_casenote",
+        "events.view_system_health",
     ],
 }
 

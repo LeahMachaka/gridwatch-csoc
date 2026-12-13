@@ -1,0 +1,7 @@
+format: mixed
+name: health_queue_backlog
+description: A processing queue reaches its backlog threshold.
+log: health_queue_backlog.jsonl
+expect_alerts:
+- rule_id: SYS-002
+  group_key: host_or_device=gridwatch

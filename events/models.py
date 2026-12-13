@@ -23,8 +23,20 @@ class Source(models.Model):
     source_type = models.CharField(max_length=32, choices=SourceType.choices)
     token_hash = models.CharField(max_length=64)
     is_active = models.BooleanField(default=True)
+    silent_after_seconds = models.PositiveIntegerField(null=True, blank=True)
+    health_status = models.CharField(
+        max_length=16,
+        choices=(("healthy", "Healthy"), ("silent", "Silent")),
+        default="healthy",
+    )
+    silent_since = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     last_seen = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        permissions = [
+            ("view_system_health", "Can view system health"),
+        ]
 
     def __str__(self):
         return self.name

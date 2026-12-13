@@ -1,0 +1,12 @@
+format: mixed
+name: health_source_silent
+description: A monitored source exceeds its silence threshold.
+log: health_source_silent.jsonl
+expect_alerts:
+- rule_id: SYS-001
+  group_key: host_or_device=source-silent
+sources:
+- name: source-silent
+  source_type: linux_auth
+  silent_after_seconds: 60
+  last_seen: '2026-01-15T12:00:00Z'

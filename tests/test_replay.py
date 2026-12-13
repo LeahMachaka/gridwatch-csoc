@@ -15,6 +15,7 @@ from events.baselines import check_volume, scan_new_logins, update_login_profile
 from events.detection.engine import get_engine, reset_engine
 from events.detection.state import MemoryWindowStore
 from events.device_health import check_devices
+from events.health import check_queue, check_sources, record_worker_lag
 from events.models import Alert, Device, Event, Source, SourceType
 from events.sensors import process_sensor_message, validate_sensor_payload
 from events.structured import ingest_structured_records
@@ -43,6 +44,12 @@ BASELINE_SCENARIO_NAMES = (
     "base_benign",
     "base_volume_spike",
     "base_volume_drop",
+)
+HEALTH_SCENARIO_NAMES = (
+    "health_source_silent",
+    "health_queue_backlog",
+    "health_worker_lag",
+    "health_benign",
 )
 
 
@@ -78,9 +85,23 @@ def _create_mixed_devices(scenario, scenario_path):
     return devices
 
 
+def _create_mixed_sources(scenario, scenario_path):
+    sources = {}
+    for spec in scenario.get("sources", []):
+        source = Source.objects.create(
+            name=spec["name"],
+            source_type=spec["source_type"],
+            token_hash="0" * 64,
+            silent_after_seconds=spec.get("silent_after_seconds"),
+            last_seen=_scenario_datetime(spec["last_seen"]),
+        )
+        sources[source.source_type] = source
+    return sources
+
+
 def _process_mixed_scenario(scenario, scenario_path):
     devices = _create_mixed_devices(scenario, scenario_path)
-    sources = {}
+    sources = _create_mixed_sources(scenario, scenario_path)
 
     def get_source(source_type):
         source = sources.get(source_type)
@@ -96,7 +117,19 @@ def _process_mixed_scenario(scenario, scenario_path):
     log_path = REPLAY_DIR / "logs" / scenario["log"]
     for line in log_path.read_text(encoding="utf-8").splitlines():
         record = json.loads(line)
-        if "baseline_update" in record:
+        if "source_check" in record:
+            check_sources(_scenario_datetime(record["source_check"]))
+        elif "queue_depth" in record:
+            check_queue(
+                record["queue_depth"],
+                _scenario_datetime(record["at"]),
+            )
+        elif "worker_lag" in record:
+            record_worker_lag(
+                record["worker_lag"],
+                _scenario_datetime(record["at"]),
+            )
+        elif "baseline_update" in record:
             update_login_profiles(_scenario_datetime(record["baseline_update"]))
         elif "baseline_scan" in record:
             scan_new_logins()
@@ -334,6 +367,30 @@ def test_baseline_scenario_generator_preserves_committed_files():
         [
             sys.executable,
             str(project_root / "scripts" / "generate_baseline_scenarios.py"),
+        ],
+        cwd=project_root,
+        check=True,
+    )
+
+    assert [path.read_bytes() for path in generated_paths] == committed_bytes
+
+
+def test_health_scenario_generator_preserves_committed_files():
+    generated_paths = [
+        path
+        for scenario_name in HEALTH_SCENARIO_NAMES
+        for path in (
+            REPLAY_DIR / "scenarios" / f"{scenario_name}.yml",
+            REPLAY_DIR / "logs" / f"{scenario_name}.jsonl",
+        )
+    ]
+    committed_bytes = [path.read_bytes() for path in generated_paths]
+
+    project_root = REPLAY_DIR.parent.parent
+    subprocess.run(
+        [
+            sys.executable,
+            str(project_root / "scripts" / "generate_health_scenarios.py"),
         ],
         cwd=project_root,
         check=True,

@@ -1,0 +1,69 @@
+{% extends "events/base.html" %}
+
+{% block title %}System health{% endblock %}
+
+{% block content %}
+<h1>System health</h1>
+
+<section>
+  <h2>Components</h2>
+  <dl>
+    {% for name, ok in components.items %}
+      <dt>{{ name|title }}</dt>
+      <dd>{{ ok|yesno:"ok,problem" }}</dd>
+    {% endfor %}
+  </dl>
+</section>
+
+<section>
+  <h2>Worker and queue</h2>
+  <p>Worker ping age: {{ worker_ping_age|default:"unknown" }}</p>
+  <p>Worker lag: {{ worker_lag|default:"unknown" }}</p>
+  <p>Queue depth: {{ queue_depth|default:"unknown" }}</p>
+</section>
+
+<section>
+  <h2>Ingest rate</h2>
+  <p>Last 5 minutes: {{ ingest_5m }}</p>
+  <p>Last 60 minutes: {{ ingest_60m }}</p>
+  <p>Last 1440 minutes: {{ ingest_1440m }}</p>
+  {{ hourly_chart_svg }}
+</section>
+
+<section>
+  <h2>Sources</h2>
+  <table>
+    <thead>
+      <tr>
+        <th>Name</th>
+        <th>Type</th>
+        <th>Active</th>
+        <th>Last seen</th>
+        <th>Status</th>
+        <th>Monitored</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for source in sources %}
+        <tr>
+          <td>{{ source.name }}</td>
+          <td>{{ source.type }}</td>
+          <td>{{ source.active|yesno:"yes,no" }}</td>
+          <td>{{ source.last_seen|default:"never" }}</td>
+          <td>{{ source.status }}</td>
+          <td>{{ source.monitored|yesno:"yes,no" }}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="6">No sources registered.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+<section>
+  <h2>Maintenance</h2>
+  <p>Loaded rules: {{ rule_count }}</p>
+  <p>Last baseline update: {{ baseline_update|default:"unknown" }}</p>
+  <p>Last retention purge: {{ retention_purge|default:"unknown" }}</p>
+</section>
+{% endblock %}

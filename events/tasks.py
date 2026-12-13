@@ -13,6 +13,15 @@ from events.baselines import (
 from events.detection.alerts import persist_detection
 from events.detection.engine import get_engine
 from events.device_health import check_devices
+from events.health import (
+    LAGS_KEY,
+    LAST_LAG_KEY,
+    LAST_PING_KEY,
+    RETENTION_PURGE_KEY,
+    check_queue,
+    check_sources,
+    record_worker_lag,
+)
 from events.models import Event, Source
 from events.parsers import generic, get_parser
 from events.retention import purge_old_events
@@ -22,7 +31,15 @@ logger = logging.getLogger(__name__)
 
 @shared_task
 def purge_events() -> int:
-    return purge_old_events(settings.EVENT_RETENTION_DAYS)
+    deleted = purge_old_events(settings.EVENT_RETENTION_DAYS)
+    import redis
+
+    client = redis.Redis.from_url(settings.REDIS_URL)
+    try:
+        client.set(RETENTION_PURGE_KEY, timezone.now().isoformat())
+    finally:
+        client.close()
+    return deleted
 
 
 @shared_task
@@ -43,6 +60,41 @@ def scan_logins() -> int:
 @shared_task
 def check_volume_task() -> int:
     return check_volume(timezone.now())
+
+
+@shared_task
+def health_ping(sent_at) -> dict:
+    now = timezone.now()
+    if sent_at is None:
+        lag_seconds = 0.0
+    else:
+        from events.health import _parse_datetime
+
+        lag_seconds = max(
+            0.0,
+            (now - _parse_datetime(sent_at)).total_seconds(),
+        )
+
+    import redis
+
+    client = redis.Redis.from_url(settings.REDIS_URL)
+    depth = 0
+    try:
+        client.set(LAST_PING_KEY, now.isoformat())
+        client.set(LAST_LAG_KEY, str(lag_seconds))
+        client.lpush(LAGS_KEY, str(lag_seconds))
+        client.ltrim(LAGS_KEY, 0, 9)
+        depth = int(client.llen("celery"))
+    finally:
+        client.close()
+
+    check_queue(depth, now)
+    record_worker_lag(lag_seconds, now)
+    check_sources(now)
+    return {
+        "lag_seconds": lag_seconds,
+        "queue_depth": depth,
+    }
 
 
 @shared_task

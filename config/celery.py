@@ -29,4 +29,9 @@ app.conf.beat_schedule = {
         "task": "events.tasks.check_volume_task",
         "schedule": 300.0,
     },
+    "health-ping-every-30-seconds": {
+        "task": "events.tasks.health_ping",
+        "schedule": 30.0,
+        "kwargs": {"sent_at": None},
+    },
 }

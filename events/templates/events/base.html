@@ -25,6 +25,9 @@
       {% if perms.events.view_auditlog %}
         <a href="{% url 'audit' %}">Audit log</a>
       {% endif %}
+      {% if perms.events.view_system_health %}
+        <a href="{% url 'system-health' %}">System health</a>
+      {% endif %}
       <form method="post" action="{% url 'logout' %}">
         {% csrf_token %}
         <button class="link-button" type="submit">Log out</button>
