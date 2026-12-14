@@ -46,6 +46,8 @@ Log sources send events to collection components, where events are normalised be
 
 For a guided five-minute walkthrough, see the [demo script](docs/demo.md).
 
+The GitHub Pages portfolio is a static, synthetic-data showcase. The workflow in [`.github/workflows/pages.yml`](.github/workflows/pages.yml) builds and deploys it to [https://leahmachaka.github.io/gridwatch-csoc/](https://leahmachaka.github.io/gridwatch-csoc/) when GitHub Pages Actions deployment is enabled for this repository.
+
 For a VM-based Linux and Nginx log forwarding setup, see the [lab guide](docs/lab.md).
 
 ## Project status

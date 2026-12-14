@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="GridWatch security overview with repository-backed synthetic analytics.">
+  <title>GridWatch | Security overview</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="app.js" defer></script>
+</head>
+<body data-page="home">
+  <div class="app-shell">
+    <aside class="sidebar">
+      <a class="brand" href="./" aria-label="GridWatch home">
+        <span class="brand-name">GridWatch</span>
+      </a>
+      <p class="sidebar-caption">Phases 0 to 6 complete</p>
+      <nav class="side-nav" aria-label="Main navigation">
+        <a class="side-nav-link is-current" href="./" aria-current="page">Security overview</a>
+        <a class="side-nav-link" href="dashboard.html">Analytics dashboard</a>
+        <details class="nav-group" data-nav-group="features" open>
+          <summary>Project features</summary>
+          <div class="nav-submenu">
+            <a href="./feature.html?feature=sources">Event sources</a>
+            <a href="./feature.html?feature=detections">Detection rules</a>
+            <a href="./feature.html?feature=physical">Physical monitoring</a>
+            <a href="./feature.html?feature=investigation">Alerts and cases</a>
+            <a href="./feature.html?feature=replays">Replay evidence</a>
+          </div>
+        </details>
+        <details class="nav-group" data-nav-group="demonstrations" open>
+          <summary>Demonstrations</summary>
+          <div class="nav-submenu">
+            <a href="./#rule-analytics">Rules by family</a>
+            <a href="./#replay-analytics">Scenarios by source</a>
+            <a href="dashboard.html#replays">Replay scenarios</a>
+            <a href="dashboard.html#rule-coverage">Rule coverage</a>
+          </div>
+        </details>
+      </nav>
+      <div class="sidebar-footer">
+        Synthetic repository snapshot
+      </div>
+    </aside>
+
+    <main class="page-content">
+      <header class="topbar">
+        <div>
+          <span class="topbar-label">GridWatch / Overview</span>
+          <p>Detection coverage and replay activity</p>
+        </div>
+        <button class="theme-toggle" id="theme-toggle" type="button" aria-pressed="false">Dark theme</button>
+      </header>
+
+      <section class="page-heading" aria-labelledby="page-title">
+        <div>
+          <p class="eyebrow">Security operations</p>
+          <h1 id="page-title">Overview</h1>
+          <p class="lead">
+            Charts here use the generated synthetic replay report. For live events, use the authenticated GridWatch event search at /events/search/; sign-in and event-view permission are required. This static site is not connected to the app.
+          </p>
+        </div>
+        <span class="demo-label">Synthetic data only</span>
+      </section>
+
+      <section class="metric-grid" aria-label="Security overview metrics">
+        <article class="metric-card">
+          <p class="metric-label">Detection rules</p>
+          <p class="metric-value" data-metric="rules">Loading</p>
+          <p class="metric-detail">YAML definitions in this repository</p>
+        </article>
+        <article class="metric-card">
+          <p class="metric-label">Replay scenarios</p>
+          <p class="metric-value" data-metric="scenarios">Loading</p>
+          <p class="metric-detail">Generated replay report</p>
+        </article>
+        <article class="metric-card">
+          <p class="metric-label">Synthetic events</p>
+          <p class="metric-value" data-metric="events">Loading</p>
+          <p class="metric-detail">Events posted by replay scenarios</p>
+        </article>
+      </section>
+
+      <section class="chart-grid landing-chart-grid" aria-label="Detection and replay analytics">
+        <article class="panel" id="rule-analytics">
+          <div class="panel-heading">
+            <h2>Rules by family</h2>
+          </div>
+          <div class="bar-chart" id="family-chart" role="img" aria-label="Detection rule count by family">
+            <p class="empty-state">Loading chart data.</p>
+          </div>
+        </article>
+        <article class="panel" id="replay-analytics">
+          <div class="panel-heading">
+            <h2>Replay scenarios by source</h2>
+          </div>
+          <div class="bar-chart" id="source-chart" role="img" aria-label="Scenario count for each source type">
+            <p class="empty-state">Loading chart data.</p>
+          </div>
+          <p class="chart-caption">The report contains synthetic scenarios only.</p>
+        </article>
+      </section>
+
+      <section class="overview-action panel" aria-label="Detailed replay analytics">
+        <div>
+          <h2>Replay results</h2>
+          <p>Open the detailed report to filter scenarios and inspect measured detection times.</p>
+        </div>
+        <a class="button" href="dashboard.html#replays">View replay details</a>
+      </section>
+
+      <footer class="page-footer">
+        <p id="snapshot-status" role="status">Loading the repository snapshot.</p>
+        <p>Static snapshot only. No live GridWatch services are connected.</p>
+      </footer>
+    </main>
+  </div>
+</body>
+</html>

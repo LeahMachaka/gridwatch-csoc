@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="GridWatch project feature details and repository evidence.">
+  <title>GridWatch | Project feature</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="app.js" defer></script>
+</head>
+<body data-page="feature">
+  <div class="app-shell">
+    <aside class="sidebar">
+      <a class="brand" href="./" aria-label="GridWatch home">
+        <span class="brand-name">GridWatch</span>
+      </a>
+      <p class="sidebar-caption">Phases 0 to 6 complete</p>
+      <nav class="side-nav" aria-label="Main navigation">
+        <a class="side-nav-link" href="./">Content hub</a>
+        <a class="side-nav-link" href="dashboard.html">Analytics dashboard</a>
+        <details class="nav-group" data-nav-group="features">
+          <summary>Project features</summary>
+          <div class="nav-submenu">
+            <a href="./feature.html?feature=sources">Event sources</a>
+            <a href="./feature.html?feature=detections">Detection rules</a>
+            <a href="./feature.html?feature=physical">Physical monitoring</a>
+            <a href="./feature.html?feature=investigation">Alerts and cases</a>
+            <a href="./feature.html?feature=replays">Replay evidence</a>
+          </div>
+        </details>
+        <details class="nav-group" data-nav-group="demonstrations">
+          <summary>Demonstrations</summary>
+          <div class="nav-submenu">
+            <a href="./#rule-analytics">Rules by family</a>
+            <a href="./#replay-analytics">Scenarios by source</a>
+            <a href="dashboard.html#replays">Replay scenarios</a>
+            <a href="dashboard.html#rule-coverage">Rule coverage</a>
+          </div>
+        </details>
+      </nav>
+      <div class="sidebar-footer">Synthetic repository snapshot</div>
+    </aside>
+
+    <main class="page-content">
+      <header class="topbar">
+        <div>
+          <span class="topbar-label">GridWatch / Project features</span>
+          <p>Implemented capabilities and source documentation</p>
+        </div>
+        <button class="theme-toggle" id="theme-toggle" type="button" aria-pressed="false">Use dark theme</button>
+      </header>
+
+      <section class="page-heading" aria-labelledby="feature-title">
+        <div>
+          <p class="eyebrow" id="feature-kicker">PROJECT FEATURE</p>
+          <h1 id="feature-title">Loading feature</h1>
+          <p class="lead" id="feature-summary">Loading repository-backed feature details.</p>
+        </div>
+      </section>
+
+      <section class="metric-grid" aria-label="Project metrics">
+        <article class="metric-card">
+          <p class="metric-label">Detection rules</p>
+          <p class="metric-value" data-metric="rules">Loading</p>
+          <p class="metric-detail">Rule definitions in this repository</p>
+        </article>
+        <article class="metric-card">
+          <p class="metric-label">Replay scenarios</p>
+          <p class="metric-value" data-metric="scenarios">Loading</p>
+          <p class="metric-detail">Generated replay report</p>
+        </article>
+        <article class="metric-card">
+          <p class="metric-label">Synthetic events</p>
+          <p class="metric-value" data-metric="events">Loading</p>
+          <p class="metric-detail">Events posted by reported scenarios</p>
+        </article>
+      </section>
+
+      <section class="feature-detail-grid" aria-label="Feature details">
+        <article class="panel">
+          <div class="panel-heading">
+            <div>
+              <p class="eyebrow">Capabilities</p>
+              <h2>What this feature covers</h2>
+            </div>
+          </div>
+          <ul class="feature-list" id="feature-highlights">
+            <li>Feature details load from the selected project topic.</li>
+          </ul>
+        </article>
+        <article class="panel">
+          <div class="panel-heading">
+            <div>
+              <p class="eyebrow">Source material</p>
+              <h2 id="feature-doc-title">Project documentation</h2>
+            </div>
+          </div>
+          <p class="feature-doc-summary" id="feature-doc-summary">Choose a feature from the sidebar to view its source documentation.</p>
+          <a class="button" id="feature-doc-link" href="./">Open project documentation</a>
+          <a class="feature-demo-link" id="feature-demo-link" href="dashboard.html">Open related demonstration</a>
+        </article>
+      </section>
+
+      <footer class="page-footer">
+        <p id="snapshot-status" role="status">Loading the repository snapshot.</p>
+        <p>Static project evidence only. Physical hardware is not tested.</p>
+      </footer>
+    </main>
+  </div>
+</body>
+</html>

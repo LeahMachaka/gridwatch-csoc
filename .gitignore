@@ -11,6 +11,7 @@ pip-wheel-metadata/
 staticfiles/
 media/
 captures/
+_site/
 
 # Test and lint artifacts
 .pytest_cache/

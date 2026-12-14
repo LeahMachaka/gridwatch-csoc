@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="GridWatch synthetic replay and detection overview.">
+  <title>GridWatch | Analytics overview</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="app.js" defer></script>
+</head>
+<body data-page="dashboard">
+  <div class="app-shell">
+    <aside class="sidebar">
+      <a class="brand" href="./" aria-label="GridWatch home">
+        <span class="brand-name">GridWatch</span>
+      </a>
+      <p class="sidebar-caption">Phases 0 to 6 complete</p>
+      <nav class="side-nav" aria-label="Main navigation">
+        <a class="side-nav-link" href="./">Content hub</a>
+        <a class="side-nav-link is-current" href="dashboard.html" aria-current="page">Analytics overview</a>
+        <details class="nav-group" data-nav-group="features">
+          <summary>Project features</summary>
+          <div class="nav-submenu">
+            <a href="./feature.html?feature=sources">Event sources</a>
+            <a href="./feature.html?feature=detections">Detection rules</a>
+            <a href="./feature.html?feature=physical">Physical monitoring</a>
+            <a href="./feature.html?feature=investigation">Alerts and cases</a>
+            <a href="./feature.html?feature=replays">Replay evidence</a>
+          </div>
+        </details>
+        <details class="nav-group" data-nav-group="demonstrations">
+          <summary>Demonstrations</summary>
+          <div class="nav-submenu">
+            <a href="./#rule-analytics">Rules by family</a>
+            <a href="./#replay-analytics">Scenarios by source</a>
+            <a href="dashboard.html#replays">Replay scenarios</a>
+            <a href="dashboard.html#rule-coverage">Rule coverage</a>
+          </div>
+        </details>
+      </nav>
+      <div class="sidebar-footer">
+        Synthetic repository snapshot
+      </div>
+    </aside>
+
+    <main class="page-content">
+      <header class="topbar">
+        <div>
+          <span class="topbar-label">GridWatch / Analytics</span>
+          <p>Generated rule coverage and replay evidence</p>
+        </div>
+        <button class="theme-toggle" id="theme-toggle" type="button" aria-pressed="false">Use dark theme</button>
+      </header>
+
+      <section class="page-heading dashboard-title" aria-labelledby="page-title">
+        <div>
+          <p class="eyebrow">Overview</p>
+          <h1 id="page-title">Detection overview</h1>
+          <p class="lead">Repository-backed metrics from the generated synthetic replay report.</p>
+        </div>
+        <div class="snapshot-time">
+          <span>Snapshot generated</span>
+          <strong id="generated-at">Loading</strong>
+        </div>
+      </section>
+
+      <section class="metric-grid dashboard-metrics" aria-label="Replay and rule metrics">
+        <article class="metric-card">
+          <p class="metric-label">Detection rules</p>
+          <p class="metric-value" data-metric="rules">Loading</p>
+          <p class="metric-detail"><span data-metric="physical-rules">Loading</span> physical, <span data-metric="cross-domain-rules">Loading</span> cross-domain</p>
+        </article>
+        <article class="metric-card">
+          <p class="metric-label">Replay scenarios</p>
+          <p class="metric-value" data-metric="scenarios">Loading</p>
+          <p class="metric-detail"><span data-metric="passed">Loading</span> reported as passed</p>
+        </article>
+        <article class="metric-card">
+          <p class="metric-label">Synthetic events posted</p>
+          <p class="metric-value" data-metric="events">Loading</p>
+          <p class="metric-detail">Across the generated replay suite</p>
+        </article>
+      </section>
+
+      <section class="overview-grid" aria-label="Replay results and filters" id="replays">
+        <aside class="panel filter-panel">
+          <div class="panel-heading">
+            <p class="eyebrow">Filter</p>
+            <h2>Replay scenarios</h2>
+          </div>
+          <label class="field-label" for="scenario-search">Search scenario</label>
+          <input id="scenario-search" type="search" placeholder="Find a scenario">
+          <label class="field-label" for="source-filter">Source type</label>
+          <select id="source-filter">
+            <option value="all">All source types</option>
+          </select>
+          <label class="field-label" for="result-filter">Result</label>
+          <select id="result-filter">
+            <option value="all">All results</option>
+            <option value="passed">Passed</option>
+            <option value="failed">Failed or not detected</option>
+          </select>
+          <p class="filter-note">The report contains synthetic scenarios only.</p>
+        </aside>
+
+        <section class="panel scenario-panel" aria-labelledby="scenario-title">
+          <div class="panel-heading">
+            <div>
+              <p class="eyebrow">Replay evidence</p>
+              <h2 id="scenario-title">Scenario results</h2>
+            </div>
+            <span class="table-count" id="scenario-count">Loading</span>
+          </div>
+          <div class="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Scenario</th>
+                  <th scope="col">Source</th>
+                  <th scope="col">Expected rule(s)</th>
+                  <th scope="col">Events</th>
+                  <th scope="col">Detect time</th>
+                  <th scope="col">Result</th>
+                </tr>
+              </thead>
+              <tbody id="scenario-rows">
+                <tr><td class="empty-state" colspan="6">Loading repository results.</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="table-footnote">Detection times are from the replay report, not live monitoring.</p>
+        </section>
+
+        <section class="panel chart-panel" aria-labelledby="source-chart-title">
+          <div class="panel-heading">
+            <p class="eyebrow">Data</p>
+            <h2 id="source-chart-title">Scenarios by source</h2>
+          </div>
+          <div class="bar-chart" id="source-chart" role="img" aria-label="Scenario count for each source type">
+            <p class="empty-state">Loading chart data.</p>
+          </div>
+          <p class="chart-caption">A scenario with multiple source types contributes to each type.</p>
+        </section>
+      </section>
+
+      <section class="chart-grid" id="rule-coverage" aria-label="Rule and replay analytics">
+        <article class="panel">
+          <div class="panel-heading">
+            <p class="eyebrow">Analytics</p>
+            <h2>Rules by family</h2>
+          </div>
+          <div class="bar-chart" id="family-chart" role="img" aria-label="Detection rule count by family">
+            <p class="empty-state">Loading chart data.</p>
+          </div>
+        </article>
+        <article class="panel">
+          <div class="panel-heading">
+            <p class="eyebrow">Severity</p>
+            <h2>Rules by severity</h2>
+          </div>
+          <div class="bar-chart" id="severity-chart" role="img" aria-label="Detection rule count by severity">
+            <p class="empty-state">Loading chart data.</p>
+          </div>
+        </article>
+        <article class="panel">
+          <div class="panel-heading">
+            <p class="eyebrow">Replay timing</p>
+            <h2>Detection time by scenario</h2>
+          </div>
+          <div class="bar-chart" id="timing-chart" role="img" aria-label="Measured detection time by replay scenario">
+            <p class="empty-state">Loading chart data.</p>
+          </div>
+          <p class="chart-caption">Scenarios without a reported time are omitted.</p>
+        </article>
+      </section>
+
+      <footer class="page-footer">
+        <p id="snapshot-status" role="status">Loading the repository snapshot.</p>
+        <p>No live telemetry, user records, or device credentials are included.</p>
+      </footer>
+    </main>
+  </div>
+</body>
+</html>
