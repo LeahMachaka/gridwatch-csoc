@@ -1,5 +1,14 @@
 # Physical sensor monitoring
 
+## Cable theft and vandalism use case
+
+The prototype node is intended to detect and report disturbance to a cable
+through tilt and motion sensing. It reports an observed disturbance to
+GridWatch so an operator can investigate; it does not prevent theft or
+vandalism. The current prototype uses an ESP32, a tilt sensor, a motion sensor,
+and a buzzer. Current leakage sensing and LoRa communication are planned, not
+built.
+
 ## Design and event path
 
 A physical node reports JSON over HTTP to the sensor API at
@@ -207,7 +216,9 @@ API.
 
 ## Hardware status
 
-a prototype ESP32 node with tilt and motion sensing and a buzzer has been built, but it is not yet connected to this API, so every physical result in docs/results.md comes from the simulator through the same API a real node would use.
+Not tested on hardware. Until a real hardware result is reported, physical
+results in docs/results.md come from the simulator through the same API a real
+node would use.
 
 ## Limitations
 
