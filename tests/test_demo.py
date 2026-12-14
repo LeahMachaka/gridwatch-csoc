@@ -91,6 +91,7 @@ def test_seed_demo_creates_expected_demo_alerts_and_marks_events(
     demo_events = Event.objects.filter(source__name__in=["demo-linux", "demo-web"])
     assert demo_events.exists()
     assert all(event.extra.get("demo") is True for event in demo_events)
+    assert all(event.extra.get("synthetic") is True for event in demo_events)
     documentation_networks = (
         ipaddress.ip_network("203.0.113.0/24"),
         ipaddress.ip_network("198.51.100.0/24"),
@@ -122,6 +123,7 @@ def test_seed_demo_reset_removes_only_demo_data(
             source__name__in=[
                 "demo-linux",
                 "demo-web",
+                "demo-firewall",
                 "device:demo-node-01",
                 "device:demo-node-02",
                 "device:demo-node-03",
@@ -133,6 +135,7 @@ def test_seed_demo_reset_removes_only_demo_data(
             events__source__name__in=[
                 "demo-linux",
                 "demo-web",
+                "demo-firewall",
                 "device:demo-node-01",
                 "device:demo-node-02",
                 "device:demo-node-03",
@@ -208,6 +211,7 @@ def test_seed_demo_reset_removes_only_demo_data(
             source__name__in=[
                 "demo-linux",
                 "demo-web",
+                "demo-firewall",
                 "device:demo-node-01",
                 "device:demo-node-02",
                 "device:demo-node-03",
@@ -219,6 +223,7 @@ def test_seed_demo_reset_removes_only_demo_data(
             events__source__name__in=[
                 "demo-linux",
                 "demo-web",
+                "demo-firewall",
                 "device:demo-node-01",
                 "device:demo-node-02",
                 "device:demo-node-03",
@@ -261,6 +266,7 @@ def test_seed_demo_with_sensors_creates_marked_physical_alerts_and_no_notificati
     call_command("seed_demo", with_sensors=True, stdout=output)
 
     expected_rules = {"PHY-001", "PHY-002", "PHY-003", "PHY-005", "XDM-001"}
+    expected_rules.add("XDM-002")
     assert expected_rules <= set(Alert.objects.values_list("rule_id", flat=True))
     devices = list(
         Device.objects.filter(device_id__startswith="demo-node-").order_by("device_id")
@@ -275,6 +281,9 @@ def test_seed_demo_with_sensors_creates_marked_physical_alerts_and_no_notificati
         assert device.location == "Demo Rack"
         assert device.device_type == Device.DeviceType.TILT_MOTION
         assert device.gateway_host == "NetworkSec-Lab"
+        assert device.gateway_ip == (
+            "198.51.100.10" if device.device_id == "demo-node-03" else None
+        )
         assert device.heartbeat_interval_seconds == 60
         assert device.baseline == {"tilt_deg": {"min": -10, "max": 15}}
         assert device.source.source_type == SourceType.SENSOR
@@ -284,6 +293,7 @@ def test_seed_demo_with_sensors_creates_marked_physical_alerts_and_no_notificati
     )
     assert sensor_events
     assert all(event.extra.get("demo") is True for event in sensor_events)
+    assert all(event.extra.get("synthetic") is True for event in sensor_events)
     assert all(
         seed_started_at - timedelta(hours=72, seconds=5)
         <= event.event_time
@@ -306,6 +316,23 @@ def test_seed_demo_with_sensors_creates_marked_physical_alerts_and_no_notificati
         event.action == "heartbeat_missed"
         and event.host_or_device == "demo-node-03"
         for event in sensor_events
+    )
+    xdm_alert = Alert.objects.get(rule_id="XDM-002")
+    xdm_events = list(xdm_alert.events.order_by("event_time"))
+    assert len(xdm_events) == 16
+    assert all(event.extra.get("synthetic") is True for event in xdm_events)
+    firewall_events = [event for event in xdm_events if event.source_type == "firewall"]
+    assert len(firewall_events) == 15
+    assert all(
+        event.action == "blocked" and event.dst_ip == "198.51.100.10"
+        for event in firewall_events
+    )
+    silent_event = xdm_events[-1]
+    assert silent_event.action == "heartbeat_missed"
+    assert silent_event.host_or_device == "demo-node-03"
+    assert silent_event.extra["gateway_ip"] == "198.51.100.10"
+    assert silent_event.event_time - firewall_events[0].event_time < timedelta(
+        minutes=10
     )
     node_one_tamper_times = sorted(
         event.event_time

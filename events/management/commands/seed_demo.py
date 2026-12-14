@@ -21,6 +21,7 @@ _DEMO_SOURCES = {
     "demo-linux": SourceType.LINUX_AUTH,
     "demo-web": SourceType.WEB_ACCESS,
 }
+_DEMO_FIREWALL_SOURCE = ("demo-firewall", SourceType.FIREWALL)
 _SENSOR_DEVICE_IDS = (
     "demo-node-01",
     "demo-node-02",
@@ -63,7 +64,7 @@ class Command(BaseCommand):
             if confirmation not in {"y", "yes"}:
                 raise CommandError("Demo reset cancelled.")
 
-        sources = self._ensure_sources()
+        sources = self._ensure_sources(with_sensors=options["with_sensors"])
         sensor_devices = (
             self._ensure_sensor_devices() if options["with_sensors"] else []
         )
@@ -90,8 +91,16 @@ class Command(BaseCommand):
                 )
             )
         if options["reset"]:
+            reset_sources = list(sources.values())
+            if not options["with_sensors"]:
+                firewall_source = Source.objects.filter(
+                    name=_DEMO_FIREWALL_SOURCE[0],
+                    source_type=_DEMO_FIREWALL_SOURCE[1],
+                ).first()
+                if firewall_source is not None:
+                    reset_sources.append(firewall_source)
             self._reset_demo_data(
-                sources.values(),
+                reset_sources,
                 sensor_devices,
                 sensor_sources,
             )
@@ -104,15 +113,21 @@ class Command(BaseCommand):
             self._seed_sensor_events(
                 sensor_devices,
                 sources[SourceType.LINUX_AUTH],
+                sources[SourceType.FIREWALL],
                 now,
             )
         self.stdout.write(
-            self.style.SUCCESS(f"Seeded demo activity across the last {days} day(s).")
+            self.style.SUCCESS(
+                f"Seeded synthetic demo activity across the last {days} day(s)."
+            )
         )
 
-    def _ensure_sources(self):
+    def _ensure_sources(self, with_sensors=False):
         sources = {}
-        for name, source_type in _DEMO_SOURCES.items():
+        source_definitions = list(_DEMO_SOURCES.items())
+        if with_sensors:
+            source_definitions.append(_DEMO_FIREWALL_SOURCE)
+        for name, source_type in source_definitions:
             token = secrets.token_urlsafe(32)
             source, created = Source.objects.get_or_create(
                 name=name,
@@ -153,6 +168,9 @@ class Command(BaseCommand):
                     "location": "Demo Rack",
                     "device_type": Device.DeviceType.TILT_MOTION,
                     "gateway_host": HOST,
+                    "gateway_ip": (
+                        "198.51.100.10" if device_id == "demo-node-03" else None
+                    ),
                     "heartbeat_interval_seconds": 60,
                     "baseline": baseline,
                 },
@@ -167,6 +185,9 @@ class Command(BaseCommand):
                 device.location = "Demo Rack"
                 device.device_type = Device.DeviceType.TILT_MOTION
                 device.gateway_host = HOST
+                device.gateway_ip = (
+                    "198.51.100.10" if device_id == "demo-node-03" else None
+                )
                 device.heartbeat_interval_seconds = 60
                 device.baseline = baseline
                 device.save(
@@ -176,6 +197,7 @@ class Command(BaseCommand):
                         "location",
                         "device_type",
                         "gateway_host",
+                        "gateway_ip",
                         "heartbeat_interval_seconds",
                         "baseline",
                     ]
@@ -252,7 +274,7 @@ class Command(BaseCommand):
                             {
                                 "message": line,
                                 "host": HOST,
-                                "extra": {"demo": True},
+                                "extra": {"demo": True, "synthetic": True},
                             }
                         ],
                     )
@@ -263,7 +285,7 @@ class Command(BaseCommand):
             state._store_override = previous_store
             reset_engine()
 
-    def _seed_sensor_events(self, devices, linux_source, now):
+    def _seed_sensor_events(self, devices, linux_source, firewall_source, now):
         if any(
             event.extra.get("demo") is True
             for event in Event.objects.filter(
@@ -313,8 +335,27 @@ class Command(BaseCommand):
         node_three = next(
             device for device in devices if device.device_id == "demo-node-03"
         )
-        health_check_at = base_start + timedelta(hours=41)
-        actions.append((health_check_at, "health_check", node_three, None))
+        actions.append(
+            (base_start + timedelta(hours=40, minutes=50), "sensor", node_three, None)
+        )
+        for index in range(15):
+            actions.append(
+                (
+                    base_start
+                    + timedelta(hours=40, minutes=50, seconds=5 + index * 10),
+                    "firewall",
+                    firewall_source,
+                    index,
+                )
+            )
+        actions.append(
+            (
+                base_start + timedelta(hours=40, minutes=53, seconds=1),
+                "health_check",
+                node_three,
+                None,
+            )
+        )
         actions.append(
             (
                 base_start + timedelta(hours=60, minutes=4),
@@ -339,7 +380,11 @@ class Command(BaseCommand):
 
         def process_demo_records(source_id, records):
             for record in records:
-                record["extra"] = {**record.get("extra", {}), "demo": True}
+                record["extra"] = {
+                    **record.get("extra", {}),
+                    "demo": True,
+                    "synthetic": True,
+                }
             process_raw_events.run(source_id, records)
 
         try:
@@ -361,7 +406,11 @@ class Command(BaseCommand):
                     if action == "health_check":
                         health_events = check_devices(received_at)
                         for event in health_events:
-                            event.extra = {**event.extra, "demo": True}
+                            event.extra = {
+                                **event.extra,
+                                "demo": True,
+                                "synthetic": True,
+                            }
                             event.save(update_fields=["extra"])
                         continue
 
@@ -378,7 +427,34 @@ class Command(BaseCommand):
                                     "message": raw,
                                     "host": HOST,
                                     "timestamp": received_at.isoformat(),
-                                    "extra": {"demo": True},
+                                    "extra": {
+                                        "demo": True,
+                                        "synthetic": True,
+                                    },
+                                }
+                            ],
+                        )
+                        continue
+
+                    if action == "firewall":
+                        raw = (
+                            f"{received_at.isoformat()} {HOST} kernel: "
+                            "[UFW BLOCK] IN=eth0 OUT= "
+                            "SRC=198.51.100.70 DST=198.51.100.10 "
+                            f"PROTO=TCP SPT={54000 + event_name} "
+                            f"DPT={2000 + event_name}"
+                        )
+                        process_raw_events.run(
+                            subject.pk,
+                            [
+                                {
+                                    "message": raw,
+                                    "host": HOST,
+                                    "timestamp": received_at.isoformat(),
+                                    "extra": {
+                                        "demo": True,
+                                        "synthetic": True,
+                                    },
                                 }
                             ],
                         )

@@ -8,7 +8,7 @@ GridWatch is a SIEM I am building as a hands-on portfolio project. It collects l
 
 The project scope and exclusions are documented in [docs/scope.md](docs/scope.md). Ideas outside that scope are tracked in [docs/backlog.md](docs/backlog.md).
 
-## Planned architecture
+## Architecture
 
 Log sources send events to collection components, where events are normalised before detection and correlation rules evaluate them. Matching events produce alerts for investigation through triage, cases, timelines, notes, and incident reports.
 
@@ -26,8 +26,8 @@ Log sources send events to collection components, where events are normalised be
 1. Clone this repository and change into its directory:
 
    ```sh
-   git clone <repository-url>
-   cd <repository-directory>
+   git clone https://github.com/LeahMachaka/gridwatch-csoc.git
+   cd gridwatch-csoc
    ```
 
 2. Copy the example environment file:
@@ -44,11 +44,13 @@ Log sources send events to collection components, where events are normalised be
 
 4. Open [http://localhost:8000/health/](http://localhost:8000/health/) to check service health.
 
+For a guided five-minute walkthrough, see the [demo script](docs/demo.md).
+
 For a VM-based Linux and Nginx log forwarding setup, see the [lab guide](docs/lab.md).
 
 ## Project status
 
-Phase 0 to 5 complete
+Phase 0 to 6 complete
 
 ## What works today
 
@@ -61,7 +63,7 @@ Phase 0 to 5 complete
 - A sensor simulator with normal, tamper, silence, replay, gap, drift, and baseline scenarios.
 - Event search with filters and free-text matching.
 - Configurable event retention with a management command and scheduled purge.
-- A detection engine with sixteen YAML rules for Linux authentication, web access, physical sensor events, and cross-domain correlation.
+- A detection engine with 35 YAML rules for Linux authentication, web access, physical sensor events, and cross-domain correlation.
 - Windows Security and Sysmon structured event collection, parser support, and rules.
 - UFW firewall parsing and port scan or blocked traffic rules.
 - A live replay command for measuring detections and time to detect.
@@ -122,12 +124,10 @@ The sample report at `docs/sample_incident_report.pdf` is pending and is not inc
 
 ## Limitations
 
-This is an early-stage project, not a production-ready SIEM. Linux authentication, web access, and sensor parsers are implemented; support for other source types remains planned. The health endpoint checks database and Redis connectivity only. See [docs/workflow.md](docs/workflow.md#limitations) for workflow and security limitations, and [docs/sensors.md](docs/sensors.md#limitations) for physical monitoring limitations.
+This is an early-stage project, not a production-ready SIEM. Linux authentication, web access, and sensor parsers are implemented. Windows and firewall support is validated on synthetic data only, not on live Windows or firewall sources. The health endpoint checks database and Redis connectivity only. See [docs/workflow.md](docs/workflow.md#limitations) for workflow and security limitations, and [docs/sensors.md](docs/sensors.md#limitations) for physical monitoring limitations.
 
 - Redis is not durable, so queued events can be lost if Redis crashes.
 - The ingest API uses plain HTTP in the lab.
 - Free-text search uses substring matching and will not scale to very large volumes.
 - Fluent Bit uses the shipper's default buffering.
 - Detection engine limitations are documented in [docs/detection.md](docs/detection.md#limitations).
-
-Windows and firewall detection is validated on synthetic data only.
