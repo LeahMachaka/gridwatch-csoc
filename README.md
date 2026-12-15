@@ -1,8 +1,8 @@
-# GridWatch
+# GridWatch SIEM
 
 ## Overview
 
-GridWatch is a SIEM I am building as a hands-on portfolio project. It collects logs from Linux servers, web servers and Windows hosts, along with events from physical infrastructure sensors, normalises them into one schema, and applies detection and correlation rules to raise alerts for investigation. Rules are mapped to ATT&CK techniques. Treating physical sensor events as a first-class log source is the main design focus.
+GridWatch SIEM is a hands-on portfolio project. It collects logs from Linux servers, web servers and Windows hosts, along with events from physical infrastructure sensors, normalises them into one schema, and applies detection and correlation rules to raise alerts for investigation. Rules are mapped to ATT&CK techniques. Treating physical sensor events as a first-class log source is the main design focus.
 
 ## Scope
 
@@ -26,8 +26,8 @@ Log sources send events to collection components, where events are normalised be
 1. Clone this repository and change into its directory:
 
    ```sh
-   git clone https://github.com/LeahMachaka/gridwatch-csoc.git
-   cd gridwatch-csoc
+   git clone https://github.com/LeahMachaka/gridwatch-siem.git
+   cd gridwatch-siem
    ```
 
 2. Copy the example environment file:
@@ -46,13 +46,9 @@ Log sources send events to collection components, where events are normalised be
 
 For a guided five-minute walkthrough, see the [demo script](docs/demo.md).
 
-The GitHub Pages portfolio is a static, synthetic-data showcase. The workflow in [`.github/workflows/pages.yml`](.github/workflows/pages.yml) builds and deploys it to [https://leahmachaka.github.io/gridwatch-csoc/](https://leahmachaka.github.io/gridwatch-csoc/) when GitHub Pages Actions deployment is enabled for this repository.
+The [GridWatch SIEM portfolio](https://leahmachaka.github.io/gridwatch-siem/) is a static showcase built from generated synthetic data. It is not connected to a live GridWatch service. The workflow in [`.github/workflows/pages.yml`](.github/workflows/pages.yml) builds and deploys the site through GitHub Pages Actions. See the [site screenshots](docs/site-screenshots.md) for captured views of the overview, replay analytics, project portfolio, and detection rules.
 
 For a VM-based Linux and Nginx log forwarding setup, see the [lab guide](docs/lab.md).
-
-## Project status
-
-Phase 0 to 6 complete
 
 ## What works today
 
@@ -108,19 +104,8 @@ gateway host. See [docs/sensors.md](docs/sensors.md) for the message format and
 the end-to-end design.
 
 Sensor data is simulated until the prototype node is connected to the API.
-These screenshot locations are reserved for captures from the application:
 
-![Device registry screenshot](docs/img/device-registry.png)
-
-![Sensor device detail screenshot](docs/img/sensor-device-detail.png)
-
-![Physical alert screenshot](docs/img/physical-alert.png)
-
-![Coverage page screenshot](docs/img/coverage-page.png)
-
-The screenshot files are not present in this checkout.
-
-## Screenshots and sample report
+## Sample report
 
 The sample report at `docs/sample_incident_report.pdf` is pending and is not included in this checkout.
 
