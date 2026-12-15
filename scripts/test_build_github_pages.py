@@ -78,3 +78,19 @@ def test_landing_navigation_stays_expanded_in_requested_order(tmp_path):
     assert 'data-nav-group="features" open' in landing
     assert 'data-nav-group="demonstrations" open' in landing
     assert "Phases 0 to 6 complete" in landing
+
+
+def test_project_portfolio_page_is_built_and_linked_from_every_page(tmp_path):
+    output_dir = tmp_path / "published"
+
+    build_site(output_dir)
+
+    project = (output_dir / "project.html").read_text(encoding="utf-8")
+    assert "A security signal, followed end to end" in project
+    assert "What this project demonstrates" in project
+    assert "not tested on hardware" in project
+    assert "This GitHub Pages site is a static portfolio view" in project
+
+    for page_name in ("index.html", "dashboard.html", "feature.html", "project.html"):
+        page = (output_dir / page_name).read_text(encoding="utf-8")
+        assert 'href="project.html"' in page

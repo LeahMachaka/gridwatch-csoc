@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="GridWatch portfolio case study: SIEM architecture, detection engineering, investigation workflows, and demonstrated skills.">
+  <title>GridWatch | Project portfolio</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="app.js" defer></script>
+</head>
+<body data-page="project">
+  <div class="app-shell">
+    <aside class="sidebar">
+      <a class="brand" href="./" aria-label="GridWatch home">
+        <span class="brand-name">GridWatch</span>
+      </a>
+      <p class="sidebar-caption">Security engineering portfolio</p>
+      <nav class="side-nav" aria-label="Main navigation">
+        <a class="side-nav-link" href="./">Security overview</a>
+        <a class="side-nav-link" href="dashboard.html">Analytics dashboard</a>
+        <a class="side-nav-link is-current" href="project.html" aria-current="page">Project portfolio</a>
+        <details class="nav-group" data-nav-group="features">
+          <summary>Project features</summary>
+          <div class="nav-submenu">
+            <a href="./feature.html?feature=sources">Event sources</a>
+            <a href="./feature.html?feature=detections">Detection rules</a>
+            <a href="./feature.html?feature=physical">Physical monitoring</a>
+            <a href="./feature.html?feature=investigation">Alerts and cases</a>
+            <a href="./feature.html?feature=replays">Replay evidence</a>
+          </div>
+        </details>
+        <details class="nav-group" data-nav-group="demonstrations">
+          <summary>Demonstrations</summary>
+          <div class="nav-submenu">
+            <a href="./#rule-analytics">Rules by family</a>
+            <a href="./#replay-analytics">Scenarios by source</a>
+            <a href="dashboard.html#replays">Replay scenarios</a>
+            <a href="dashboard.html#rule-coverage">Rule coverage</a>
+          </div>
+        </details>
+      </nav>
+      <div class="sidebar-footer">Project case study</div>
+    </aside>
+
+    <main class="page-content">
+      <header class="topbar">
+        <div>
+          <span class="topbar-label">GridWatch / Project portfolio</span>
+          <p>Security operations engineering case study</p>
+        </div>
+        <button class="theme-toggle" id="theme-toggle" type="button" aria-pressed="false">Use dark theme</button>
+      </header>
+
+      <section class="page-heading" aria-labelledby="page-title">
+        <div>
+          <p class="eyebrow">END-TO-END SIEM PORTFOLIO PROJECT</p>
+          <h1 id="page-title">GridWatch: from telemetry to investigation</h1>
+          <p class="lead">
+            I designed and built GridWatch to bring IT security events and physical infrastructure signals into one detection and investigation workflow. It combines backend engineering, detection-as-code, replay testing, and an operator-focused web application.
+          </p>
+        </div>
+        <span class="demo-label">Portfolio case study</span>
+      </section>
+
+      <section class="evidence-panel" aria-label="Demo data disclosure">
+        <div>
+          <p class="eyebrow">How to read this public demo</p>
+          <p>
+            The Django application processes events through its backend. This GitHub Pages site is a static portfolio view built from a generated synthetic replay report. Its charts are not live telemetry, and actions here do not change backend records.
+          </p>
+        </div>
+        <a class="button" href="dashboard.html">Explore replay dashboard</a>
+      </section>
+
+      <section class="metric-grid" aria-label="Generated project evidence">
+        <article class="metric-card">
+          <p class="metric-label">Detection rules</p>
+          <p class="metric-value" data-metric="rules">Loading</p>
+          <p class="metric-detail">Version-controlled YAML detections</p>
+        </article>
+        <article class="metric-card">
+          <p class="metric-label">Replay scenarios</p>
+          <p class="metric-value" data-metric="scenarios">Loading</p>
+          <p class="metric-detail">Generated synthetic test suite</p>
+        </article>
+        <article class="metric-card">
+          <p class="metric-label">Synthetic events</p>
+          <p class="metric-value" data-metric="events">Loading</p>
+          <p class="metric-detail">Reported across those scenarios</p>
+        </article>
+      </section>
+
+      <section class="catalog-section" aria-labelledby="system-title">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">SYSTEM WALKTHROUGH</p>
+            <h2 id="system-title">A security signal, followed end to end</h2>
+          </div>
+        </div>
+        <div class="module-grid">
+          <article class="panel">
+            <p class="eyebrow">01 / Collect</p>
+            <h3>Ingest security and sensor data</h3>
+            <p>Authenticated APIs and Fluent Bit collection bring source records into the pipeline. Implemented sources include Linux authentication, web access, Windows Security, Sysmon, UFW firewall, and sensor events. Windows and firewall validation uses synthetic data, not live endpoints.</p>
+          </article>
+          <article class="panel">
+            <p class="eyebrow">02 / Process</p>
+            <h3>Normalize and persist</h3>
+            <p>Django REST Framework validates ingestion, Celery and Redis handle asynchronous processing, and PostgreSQL stores normalized events and operational records. Source credentials are stored as hashes.</p>
+          </article>
+          <article class="panel">
+            <p class="eyebrow">03 / Detect</p>
+            <h3>Detection as code</h3>
+            <p>Thirty-five YAML rules use match, threshold, and ordered sequence logic. Rules cover authentication, web activity, Windows events, firewall activity, physical sensors, and cross-domain correlations, with ATT&amp;CK mappings where applicable.</p>
+          </article>
+          <article class="panel">
+            <p class="eyebrow">04 / Investigate</p>
+            <h3>Move from alert to case</h3>
+            <p>Role-based access supports Viewer, Analyst, and Admin workflows. Analysts can triage and assign alerts, link alerts to cases, add append-only notes, review evidence timelines, and export case reports. Investigation actions are recorded in an application-level audit log.</p>
+          </article>
+          <article class="panel">
+            <p class="eyebrow">05 / Monitor</p>
+            <h3>Connect physical telemetry</h3>
+            <p>The sensor API and simulator cover authenticated heartbeats, sequence and clock checks, baselines, silence detection, and cable disturbance events. Cross-domain rules can correlate sensor activity with gateway authentication or blocked firewall traffic. The ESP32 prototype is not tested on hardware.</p>
+          </article>
+          <article class="panel">
+            <p class="eyebrow">06 / Verify</p>
+            <h3>Prove behavior with replays</h3>
+            <p>Synthetic scenarios exercise the processing and detection pipeline and assert expected alert results. Rule validation and replay coverage make detections repeatable and reviewable instead of relying on dashboard screenshots alone.</p>
+          </article>
+        </div>
+      </section>
+
+      <section class="catalog-section" aria-labelledby="skills-title">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">TOOLS AND ENGINEERING SKILLS</p>
+            <h2 id="skills-title">What this project demonstrates</h2>
+          </div>
+        </div>
+        <div class="module-grid">
+          <article class="panel">
+            <p class="eyebrow">Security operations</p>
+            <h3>Detection and investigation</h3>
+            <ul class="feature-list">
+              <li>Translate security use cases into event fields, detection logic, and testable outcomes.</li>
+              <li>Build threshold and sequence detections, group related activity, and map applicable rules to MITRE ATT&amp;CK.</li>
+              <li>Design alert triage, case evidence, audit history, and operator-facing investigation workflows.</li>
+            </ul>
+          </article>
+          <article class="panel">
+            <p class="eyebrow">Backend and data</p>
+            <h3>Build reliable security services</h3>
+            <ul class="feature-list">
+              <li>Python, Django, Django REST Framework, PostgreSQL, Redis, and Celery.</li>
+              <li>Design authenticated ingestion, event normalization, scheduled health checks, and asynchronous processing.</li>
+              <li>Handle event time, sequence state, source identity, role-based permissions, and structured evidence.</li>
+            </ul>
+          </article>
+          <article class="panel">
+            <p class="eyebrow">Platform and quality</p>
+            <h3>Ship reproducible work</h3>
+            <ul class="feature-list">
+              <li>Docker Compose, Fluent Bit, Linux log collection, and documented Windows and firewall synthetic inputs.</li>
+              <li>Use pytest, Ruff, rule validation, replay scenarios, and CI to check behavior.</li>
+              <li>Build a static GitHub Pages portfolio with HTML, CSS, JavaScript, and repository-generated JSON.</li>
+            </ul>
+          </article>
+        </div>
+      </section>
+
+      <section class="feature-detail-grid catalog-section" aria-label="Project evidence and honest boundaries">
+        <article class="panel">
+          <div class="panel-heading">
+            <div>
+              <p class="eyebrow">PROJECT EVIDENCE</p>
+              <h2>Explore the work</h2>
+            </div>
+          </div>
+          <ul class="feature-list">
+            <li><a href="dashboard.html#replays">Replay scenarios and measured detection results</a></li>
+            <li><a href="dashboard.html#rule-coverage">Rule families, severity, and coverage</a></li>
+            <li><a href="https://github.com/LeahMachaka/gridwatch-csoc/blob/main/docs/architecture.md">Architecture and data flow</a></li>
+            <li><a href="https://github.com/LeahMachaka/gridwatch-csoc/blob/main/docs/detection.md">Detection logic, rule validation, and limitations</a></li>
+            <li><a href="https://github.com/LeahMachaka/gridwatch-csoc/blob/main/docs/workflow.md">Roles, alert triage, cases, audit, and reports</a></li>
+            <li><a href="https://github.com/LeahMachaka/gridwatch-csoc/blob/main/docs/sensors.md">Sensor API, simulator, and hardware status</a></li>
+          </ul>
+        </article>
+        <article class="panel">
+          <div class="panel-heading">
+            <div>
+              <p class="eyebrow">SCOPE AND STATUS</p>
+              <h2>What is and is not proven</h2>
+            </div>
+          </div>
+          <ul class="feature-list">
+            <li>The public site displays generated synthetic replay data. It does not connect to a live GridWatch deployment.</li>
+            <li>Windows and firewall support is validated with synthetic inputs, not live enterprise systems.</li>
+            <li>Sensor behavior is simulator-backed. The ESP32 prototype has not been tested on hardware.</li>
+            <li>Current leakage sensing and LoRa communication are planned, not built. GridWatch is a portfolio project, not a production-ready SIEM.</li>
+          </ul>
+        </article>
+      </section>
+
+      <section class="overview-action panel" aria-label="Next steps">
+        <div>
+          <h2>Review the source and the evidence</h2>
+          <p>This project is intended to show practical security engineering across ingestion, detection, testing, investigation, and communication.</p>
+        </div>
+        <a class="button" href="https://github.com/LeahMachaka/gridwatch-csoc">Open GitHub repository</a>
+      </section>
+
+      <footer class="page-footer">
+        <p id="snapshot-status" role="status">Loading the generated project snapshot.</p>
+        <p>Values shown above come from the repository-generated synthetic replay report.</p>
+      </footer>
+    </main>
+  </div>
+</body>
+</html>
