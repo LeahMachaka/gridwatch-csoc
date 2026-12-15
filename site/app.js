@@ -2,7 +2,7 @@ const featurePages = {
   sources: {
     kicker: "Data / Event sources",
     title: "Event sources",
-    summary: "GridWatch ingests and normalizes events from server, web, Windows, firewall, and physical sensor sources.",
+    summary: "GridWatch SIEM ingests and normalizes events from server, web, Windows, firewall, and physical sensor sources.",
     highlights: [
       "Linux authentication and web access logs are collected through Fluent Bit and sent to the ingest API.",
       "Windows Security and Sysmon support selected structured event types; validation is based on synthetic replay data.",
@@ -38,7 +38,7 @@ const featurePages = {
     ],
     doc: "sensors.md",
     docSummary: "Sensor API format, device registry, silence detection, simulator, and current hardware status.",
-    demoHref: "https://github.com/LeahMachaka/gridwatch-csoc/blob/main/docs/demo.md",
+    demoHref: "https://github.com/LeahMachaka/gridwatch-siem/blob/main/docs/demo.md",
     demoLabel: "Open the sensor demo script",
   },
   investigation: {
@@ -153,7 +153,7 @@ function renderFeaturePage() {
     return;
   }
 
-  document.title = `GridWatch | ${feature.title}`;
+  document.title = `GridWatch SIEM | ${feature.title}`;
   kicker.textContent = feature.kicker;
   page.textContent = feature.title;
   summary.textContent = feature.summary;
@@ -165,7 +165,7 @@ function renderFeaturePage() {
   });
   docTitle.textContent = `${feature.title} documentation`;
   docSummary.textContent = feature.docSummary;
-  docLink.href = `https://github.com/LeahMachaka/gridwatch-csoc/blob/main/docs/${feature.doc}`;
+  docLink.href = `https://github.com/LeahMachaka/gridwatch-siem/blob/main/docs/${feature.doc}`;
   docLink.textContent = `Open ${feature.doc}`;
   demoLink.hidden = !feature.demoHref;
   if (feature.demoHref) {

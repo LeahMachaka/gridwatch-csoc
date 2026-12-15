@@ -3,38 +3,49 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block title %}Gridwatch Events{% endblock %}</title>
+  <title>{% block title %}GridWatch SIEM{% endblock %}</title>
   {% load static %}
   <link rel="stylesheet" href="{% static 'events/app.css' %}">
 </head>
 <body>
   <header class="site-header">
-    <a class="brand" href="{% url 'events:search' %}">Gridwatch Events</a>
-    {% if user.is_authenticated %}
-      {% if perms.events.view_alert %}
-        <a href="{% url 'dashboard' %}">Dashboard</a>
-        <a href="{% url 'alert-list' %}">Alerts{% if navigation_new_alert_count %} ({{ navigation_new_alert_count }}){% endif %}</a>
-        <a href="{% url 'coverage' %}">Coverage</a>
+    <div class="site-header-inner">
+      <a class="brand" href="{% url 'events:search' %}">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <span>GridWatch SIEM</span>
+      </a>
+      {% if user.is_authenticated %}
+        <nav class="site-navigation" aria-label="Primary">
+          {% if perms.events.view_alert %}
+            <a href="{% url 'dashboard' %}">Dashboard</a>
+            <a href="{% url 'alert-list' %}">Alerts{% if navigation_new_alert_count %} ({{ navigation_new_alert_count }}){% endif %}</a>
+            <a href="{% url 'coverage' %}">Coverage</a>
+          {% endif %}
+          {% if perms.events.view_device %}
+            <a href="{% url 'device-list' %}">Devices</a>
+          {% endif %}
+          {% if perms.events.view_case %}
+            <a href="{% url 'case-list' %}">Cases</a>
+          {% endif %}
+          {% if perms.events.view_auditlog %}
+            <a href="{% url 'audit' %}">Audit log</a>
+          {% endif %}
+          {% if perms.events.view_system_health %}
+            <a href="{% url 'system-health' %}">System health</a>
+          {% endif %}
+        </nav>
+        <div class="site-actions">
+          <form method="post" action="{% url 'logout' %}">
+            {% csrf_token %}
+            <button class="link-button" type="submit">Log out</button>
+          </form>
+        </div>
+      {% else %}
+        <div class="site-actions">
+          <a href="{% url 'login' %}">Log in</a>
+        </div>
       {% endif %}
-      {% if perms.events.view_device %}
-        <a href="{% url 'device-list' %}">Devices</a>
-      {% endif %}
-      {% if perms.events.view_case %}
-        <a href="{% url 'case-list' %}">Cases</a>
-      {% endif %}
-      {% if perms.events.view_auditlog %}
-        <a href="{% url 'audit' %}">Audit log</a>
-      {% endif %}
-      {% if perms.events.view_system_health %}
-        <a href="{% url 'system-health' %}">System health</a>
-      {% endif %}
-      <form method="post" action="{% url 'logout' %}">
-        {% csrf_token %}
-        <button class="link-button" type="submit">Log out</button>
-      </form>
-    {% else %}
-      <a href="{% url 'login' %}">Log in</a>
-    {% endif %}
+    </div>
   </header>
   <main>
     {% if messages %}
